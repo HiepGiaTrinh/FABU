@@ -225,7 +225,7 @@ HS.lyricsMenu = function (extra) {
 };
 
 /** Nen cua the loi / Up next tai do cao y (the bat dau o top, cao h): toi o tren, am dan xuong duoi. */
-HS.lyGround = function (y, top, h) { return mix(T.base, T.wash, 0.62 * Math.max(0, Math.min(1, (y - top) / Math.max(1, h)))); };
+HS.lyGround = function (y, top, h) { return HS.bg.on ? T.base : mix(T.base, T.wash, 0.62 * Math.max(0, Math.min(1, (y - top) / Math.max(1, h)))); };
 /** Nut noi tren nen ground: nen dac sang hon mot chut, vien kinh nhe; on: dang ro. */
 HS.knob = function (gr, x, y, w, h, ground, on) {
     roundRect(gr, x, y, w, h, h >> 1, on ? T.text : mix(ground, RGB(255, 255, 255), 0.1)); if (!on) HS.rim(gr, x, y, w, h, (h >> 1) - 1, 0.7);
@@ -417,7 +417,7 @@ class LyricsMini extends LyricsBase {
     }
     ground(y) { return HS.lyGround(y, this.y, this.h); }
     paint(gr) {
-        gr.FillGradRect(this.x, this.y, this.w, this.h, 90, this.ground(this.y), this.ground(this.y + this.h), 1);
+        if (!HS.bg.put(gr, this.x, this.y, this.w, this.h)) gr.FillGradRect(this.x, this.y, this.w, this.h, 90, this.ground(this.y), this.ground(this.y + this.h), 1);
         this.paintLines(gr); this.paintPill(gr, !this.over && !this.edit);
         if (this.over) this.paintSizer(gr);
         if (this.over && this.rows.length) { const d = S(32), x = this.x + this.w - d - S(12), y = this.y + S(12); HS.knob(gr, x, y, d, d, this.ground(y)); icon(gr, ICON.expand, 13, T.text, x, y, d, d); }
@@ -460,7 +460,7 @@ class LyricsBar extends Component {
         let x = this.x + this.w - m; l.reverse().forEach(b => { x -= b.w; b.x = x; x -= this.gap; }); this.btns = l.filter(b => b.x >= this.x + S(8)); this.noteBox = { x: this.x + m, y, w: this.tell, h };
     }
     paint(gr) {
-        this.fit(gr); const e = S(20), g = this.ground(this.y); gr.FillGradRect(this.x, this.y - e, this.w, e, 90, withAlpha(g, 0), g, 1); gr.FillGradRect(this.x, this.y, this.w, this.h, 90, g, this.ground(this.y + this.h), 1);      // bai cuoi mo dan vao day
+        this.fit(gr); const e = S(20), g = this.ground(this.y); if (HS.bg.fade(gr, this.x, this.y - e, this.w, e)) HS.bg.put(gr, this.x, this.y, this.w, this.h); else { gr.FillGradRect(this.x, this.y - e, this.w, e, 90, withAlpha(g, 0), g, 1); gr.FillGradRect(this.x, this.y, this.w, this.h, 90, g, this.ground(this.y + this.h), 1); }      // bai cuoi mo dan vao day
         const n = this.noteBox; if (this.tell) text(gr, HS.lyrics.raw === LY.GONE ? 'Lyrics deleted' : this.busy ? 'Searching…' : 'No lyrics', TYPE.small(), T.sub, n.x, n.y, n.w, n.h);
         this.btns.forEach(b => { const on = b.id === this.hot; roundRect(gr, b.x, b.y, b.w, b.h, b.h >> 1, on ? T.text : mix(this.ground(b.y), RGB(255, 255, 255), 0.1)); text(gr, b.s, TYPE.smallBold(), on ? T.rail : T.text, b.x, b.y, b.w, b.h, DT.C); });
     }
@@ -506,11 +506,10 @@ class LyricsView extends LyricsBase {
         this.area = { x: this.x + m, y: this.y + head, w: Math.max(1, Math.min(S(980), this.w - 2 * m)), h: Math.max(1, this.h - head) }; this.flow(); this.sync();
     }
     /** Mau nen tai do cao y: noi lien voi mep duoi cua visualizer, dam nhat o giua. */
-    ground(y) { const v = Math.max(0, Math.min(1, (y - this.y) / Math.max(1, this.h))); return mix(T.base, T.wash, v < 0.4 ? 0.6 + 0.35 * v / 0.4 : 0.95 - 0.6 * (v - 0.4) / 0.6); }
+    ground(y) { if (HS.bg.on) return T.base; const v = Math.max(0, Math.min(1, (y - this.y) / Math.max(1, this.h))); return mix(T.base, T.wash, v < 0.4 ? 0.6 + 0.35 * v / 0.4 : 0.95 - 0.6 * (v - 0.4) / 0.6); }
     paint(gr) {
         const a = Math.round(255 * this.k), y1 = this.y + Math.round(this.h * 0.4), c = y => withAlpha(this.ground(y), a);
-        gr.FillGradRect(this.x, this.y - 1, this.w, y1 - this.y + 2, 90, c(this.y), c(y1), 1);
-        gr.FillGradRect(this.x, y1, this.w, this.y + this.h - y1 + 1, 90, c(y1), c(this.y + this.h), 1);
+        if (!HS.bg.put(gr, this.x, this.y, this.w, this.h, a)) { gr.FillGradRect(this.x, this.y - 1, this.w, y1 - this.y + 2, 90, c(this.y), c(y1), 1); gr.FillGradRect(this.x, y1, this.w, this.y + this.h - y1 + 1, 90, c(y1), c(this.y + this.h), 1); }
         if (this.k < 0.5) return;
         this.paintLines(gr);
         const h = this.head, n = HS.now, b = this.btn, hw = this.rows.length ? h.w : Math.max(1, b.x - h.x - S(16));      // khong co loi thi khong co cum nut, ten bai duoc dai hon

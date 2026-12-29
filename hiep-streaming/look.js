@@ -69,7 +69,21 @@ HS.look = {
     }
 };
 HS.thumb.own = h => HS.look.ownFile(h);      // covers.js nap sau thi thay bang danh muc cua no
-function on_run_cmd_async_done(id, ok, code, out, err) { if (id === HS.look.task) HS.look.picked(ok, (out || '') + '\n' + (err || '')); }
+/** Chon anh lam hinh nen: chep hai ban (lon va nho) vao backgrounds, anh goc khong bi dung toi. */
+HS.look.pickBack = function () {
+    if (this.backTask >= 0) return; const dir = (fb.ProfilePath || '') + 'hiep-streaming', B = HS.bg, f = 'bg-' + Date.now().toString(36) + '.jpg';
+    try {
+        if (!utils.FileExists(B.DIR)) utils.CreateFolder(B.DIR); this.backFile = f;
+        this.backTask = utils.RunCmdAsync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', dir + '\\pick.ps1', '-Out', B.DIR + f, '-Small', B.DIR + B.small(f), '-Max', '1920', '-Title', 'Choose a background picture'], dir, 0, 600000);
+    } catch (e) { this.backTask = -1; console.log('HS background: ' + e); }
+};
+HS.look.pickedBack = function (ok, out) {
+    this.backTask = -1; if (/^NONE/m.test(out)) return; const B = HS.bg, was = B.opt.f;
+    if (!ok || !/^SAVED/m.test(out)) { console.log('HS background: ' + out.slice(0, 300)); HS.say('That picture could not be opened. Try a JPG or PNG.'); return; }
+    B.send({ m: 'file', f: this.backFile }); if (was) setTimeout(() => [was, B.small(was)].forEach(q => { try { utils.RemovePath(B.DIR + q); } catch (e) { } }), 8000);      // ban cu do chinh giao dien chep vao day
+};
+HS.look.backTask = -1;
+function on_run_cmd_async_done(id, ok, code, out, err) { const s = (out || '') + '\n' + (err || ''); if (id === HS.look.task) HS.look.picked(ok, s); else if (id === HS.look.backTask) HS.look.pickedBack(ok, s); }
 
 /** Bia rieng cua mot playlist, dung mot lan o co 640 px roi thu nho theo cho ve. */
 class PlaylistFace {

@@ -171,8 +171,7 @@ class NowPlaying extends Component {
     paint(gr) {
         const c = this.cover, a = this.textArea;
         // Ve lan 1px ra ngoai vi GDI+ hay lap mau cuoi o hang dau; chan hang cuoi bang dung T.base.
-        gr.FillGradRect(this.x, this.y - 1, this.w, this.h + 1, 90, T.wash, T.base);
-        gr.FillSolidRect(this.x, this.y + this.h - S(2), this.w, S(2), T.base);
+        if (!HS.bg.on) { gr.FillGradRect(this.x, this.y - 1, this.w, this.h + 1, 90, T.wash, T.base); gr.FillSolidRect(this.x, this.y + this.h - S(2), this.w, S(2), T.base); }
 
         const put = (bmp, alpha) => { if (bmp && c.w > 0) gr.DrawImage(bmp, c.x, c.y, c.w, c.h, 0, 0, bmp.Width, bmp.Height, 0, alpha); };
         if (c.w > 0) HS.shadow(gr, c.x, c.y, c.w, c.h, S(12));

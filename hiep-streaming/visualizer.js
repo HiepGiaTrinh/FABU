@@ -176,7 +176,7 @@ class Visualizer extends Component {
         const put = (m, g, px) => { const hot = inBox(m, this.mx, this.my); circle(gr, m.x, m.y, m.w, RGBA(0, 0, 0, hot ? 200 : 140)); icon(gr, g, px, hot ? T.text : T.sub, m.x, m.y, m.w, m.h); };
         put(this.more(), ICON.more, 14); put(this.arrow(), this.small ? ICON.chevronDown : ICON.chevronUp, 12);
     }
-    ground(gr, a) { gr.FillGradRect(this.x, this.y - 1, this.w, this.h + 2, 90, withAlpha(T.wash, a), withAlpha(mix(T.base, T.wash, 0.6), a), 1); }
+    ground(gr, a) { if (!HS.bg.put(gr, this.x, this.y, this.w, this.h, a)) gr.FillGradRect(this.x, this.y - 1, this.w, this.h + 2, 90, withAlpha(T.wash, a), withAlpha(mix(T.base, T.wash, 0.6), a), 1); }
     paintBars(gr, p, mirror) {
         const L = this.levels, K = this.held, b = VZ.BAR, r = Math.floor(b / 2), step = b + VZ.GAP, mid = p.y + p.h / 2, H = mirror ? p.h / 2 : p.h;
         gr.SetSmoothingMode(4);

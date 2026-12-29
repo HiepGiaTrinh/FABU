@@ -118,7 +118,7 @@ class PlayerBar extends Component {
     paint(gr) {
         const b = this.box, now = HS.now, playing = fb.IsPlaying;
         if (!b.play) return;
-        gr.FillGradRect(this.x, this.y, this.w, this.h, 0, HS.tone(0.35), HS.tone(0.22), 1);
+        if (!HS.bg.on) gr.FillGradRect(this.x, this.y, this.w, this.h, 0, HS.tone(0.35), HS.tone(0.22), 1);
 
         if (this.coverBox) {
             const c = this.coverBox;
@@ -181,6 +181,7 @@ class PlayerBar extends Component {
         const gap = S(48), off = this.slide ? Math.round(this.slide) : 0; if (!off || !this.over(full) || off >= full + gap) { text(gr, s, f, c, x, y, w, h); return; }
         gr.PushClip(x, y - S(2), w, h + S(4)); text(gr, s, f, c, x - off, y, full + S(4), h); if (off > full + gap - w) text(gr, s, f, c, x - off + full + gap, y, full + S(4), h); gr.PopClip();
         const e = S(14), at = v => mix(HS.tone(0.35), HS.tone(0.22), Math.min(1, Math.max(0, (v - this.x) / this.w))), l = at(x), r = at(x + w), k = Math.min(1, off / e, (full + gap - off) / e);
+        if (HS.bg.on) { const n = 7, s = e / n; for (let i = 0; i < n; i++) { const p = Math.round(i * s), q = Math.round((i + 1) * s), v = 1 - (i + 0.5) / n; HS.bg.put(gr, x + p, y - S(2), q - p, h + S(4), Math.round(255 * k * v)); HS.bg.put(gr, x + w - q, y - S(2), q - p, h + S(4), Math.round(255 * v)); } return; }
         gr.FillGradRect(x, y - S(2), e, h + S(4), 0, withAlpha(l, Math.round(255 * k)), withAlpha(l, 0), 1); gr.FillGradRect(x + w - e, y - S(2), e, h + S(4), 0, withAlpha(r, 0), r, 1);
     }
     /** Ro chuot vao ten bai dai: chu troi cham dung mot vong roi ve cho cu; roi chuot thi dung ngay. */

@@ -58,7 +58,7 @@ class UpNext extends Component {
 
     // ---------- Ve ----------
     paint(gr) {
-        gr.FillGradRect(this.x, this.y, this.w, this.h, 90, this.ground(this.y), this.ground(this.y + this.h), 1);
+        if (!HS.bg.put(gr, this.x, this.y, this.w, this.h)) gr.FillGradRect(this.x, this.y, this.w, this.h, 90, this.ground(this.y), this.ground(this.y + this.h), 1);
         const m = S(16), top = this.y + this.top, H = this.row, off = this.scroll.offset, g = TYPE.small(), D = this.drag;
         if (!this.list.length) text(gr, this.fav ? 'No favorites yet. Press the heart next to a song.' : !fb.IsPlaying ? 'Nothing playing' : this.again ? 'This track plays again' : 'This is the last track', g, T.sub, this.x + m, this.y, this.w - 2 * m, this.h, DT.C);
         const Z = this.fold, W = this.swipe;                                 // fold: cac bai duoi bai vua bo troi len lap cho trong
@@ -102,7 +102,7 @@ class UpNext extends Component {
     }
     actBox(y) { const d = S(30); return { x: this.x + this.w - S(12) - d, y: y + ((this.row - d) >> 1), w: d, h: d }; }
     paintHead(gr, m, top, g) {
-        gr.FillGradRect(this.x, this.y, this.w, top - this.y, 90, this.ground(this.y), this.ground(top), 1);       // bai cuon len thi chui duoi tieu de
+        if (!HS.bg.put(gr, this.x, this.y, this.w, top - this.y)) gr.FillGradRect(this.x, this.y, this.w, top - this.y, 90, this.ground(this.y), this.ground(top), 1);       // bai cuon len thi chui duoi tieu de
         this.btns = []; let r = this.x + this.w - S(12); const y = this.y + S(12), h = S(30), f = TYPE.smallBold(), hot = this.hot && this.hot.b;
         const chip = (id, s) => { const w = Math.ceil(gr.CalcTextWidth(s, f)) + S(24), b = { id, x: r - w, y, w, h }; if (b.x < this.x + m + S(70)) return; HS.knob(gr, b.x, y, w, h, this.ground(y), hot === id); text(gr, s, f, hot === id ? T.rail : T.text, b.x, y, w, h, DT.C); this.btns.push(b); r = b.x - S(8); };
         if (!this.big && !this.bare) { const b = { id: 'x', x: r - h, y, w: h, h }; HS.knob(gr, b.x, y, h, h, this.ground(y), hot === 'x'); icon(gr, ICON.clear, 11, hot === 'x' ? T.rail : T.text, b.x, y, h, h); this.btns.push(b); r = b.x - S(8); }

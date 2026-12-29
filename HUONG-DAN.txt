@@ -54,7 +54,7 @@ Thư viện nhạc: File > Preferences > Media Library > Add... thư mục nhạ
 
 DÙNG NHANH
 ----------
-- Nút ba gạch góc trên trái: cỡ chữ, khung kính, đầu ra âm thanh, phím tắt.
+- Nút ba gạch góc trên trái: cỡ chữ, font, hình nền, khung kính, đầu ra âm thanh, phím tắt.
 - Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
 - Chuột phải vào bài hát: Add to queue, Play next from here, tìm bìa khác.
 - Stats (cạnh Albums): bài, nghệ sĩ, album nghe nhiều. Số liệu tính từ lúc cài,

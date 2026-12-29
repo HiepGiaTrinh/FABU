@@ -58,7 +58,7 @@ function ctLighter(c) { return mix(c, RGB(255, 255, 255), 0.16); }
 const CT_INKS = new Map();
 function ctInk(key, make) { let c = CT_INKS.get(key); if (c === undefined) { if (CT_INKS.size > 600) CT_INKS.clear(); CT_INKS.set(key, c = make()); } return c; }
 /** Chữ phụ: màu chữ pha ngay từ nền bg nên cùng sắc với nền, luôn đủ tương phản. low: mờ thêm một bậc (số thứ tự, tên cột). */
-function ctDim(bg, low) { return ctInk(bg + (low ? 'l' : 'd'), () => { let k = low ? 0.4 : 0.3, c; do c = mix(T.text, bg, k); while (contrast(c, bg) < 5.2 && (k -= 0.04) > 0); return c; }); }
+function ctDim(bg, low) { if (HS.bg.on && luminance(bg) < HS.bg.topL) bg = HS.bg.top; return ctInk(bg + (low ? 'l' : 'd'), () => { let k = low ? 0.4 : 0.3, c; do c = mix(T.text, bg, k); while (contrast(c, bg) < 5.2 && (k -= 0.04) > 0); return c; }); }
 /** Màu nhấn dùng làm chữ trên nền bg: sáng thêm tới khi đọc rõ. */
 function ctAccentOn(bg) { return ctInk(T.accent + 'a' + bg, () => { let k = 0, c = T.accent; while (contrast(c, bg) < 4.8 && (k += 0.08) < 1) c = mix(T.accent, RGB(255, 255, 255), k); return c; }); }
 let ctMeasureGr = null;
@@ -187,7 +187,7 @@ function ctHeroFont(name, w, from) {
     return o.slice(from || 0).find(q => ctTextWidth(name, q[0]()) <= w) || o[2];
 }
 /** Ánh màu bìa ở đầu trang, nối tiếp dải visualizer phía trên. */
-function ctGlow(gr, x, y, w, h) { if (h > 2) { gr.FillGradRect(x, y - 1, w, h, 90, mix(T.base, T.wash, 0.6), T.base, 1); gr.FillSolidRect(x, y + h - 2, w, 2, T.base); } }
+function ctGlow(gr, x, y, w, h) { if (h > 2 && !HS.bg.on) { gr.FillGradRect(x, y - 1, w, h, 90, mix(T.base, T.wash, 0.6), T.base, 1); gr.FillSolidRect(x, y + h - 2, w, 2, T.base); } }
 /** Trạng thái trống ở giữa vùng nội dung. Trả về hộp nút (toạ độ panel) hoặc null. */
 function ctEmpty(gr, box, glyph, title, body, button, hot) {
     const w = Math.min(S(420), box.w - 2 * CT.M), x = box.x + Math.round((box.w - w) / 2);
@@ -627,6 +627,7 @@ class CtTrackList extends CtView {
         const c = this.host.tints.get(key), base = this.y + this.heroH + CT.HEAD - this.scroll.offset, x = this.x + CT.INSET, w = this.w - 2 * CT.INSET, r = S(12);
         const y = Math.max(base + from, this.y - 2 * r), h = Math.min(base + to, this.y + this.h + 2 * r) - y;
         const a = c ? mix(T.base, c.wash, lit ? 0.95 : 0.55) : T.raised, b = c ? mix(T.base, c.wash, lit ? 0.38 : 0.16) : mix(T.base, T.raised, 0.5); if (h <= 0 || w < 4 * r) return a;
+        if (HS.bg.on) { roundRect(gr, x, y, w, h, r, withAlpha(c ? c.wash : T.raised, lit ? 150 : 92)); return mix(T.base, c ? c.wash : T.raised, lit ? 0.6 : 0.36); }      // co hinh nen: mot lop trong, anh van lien
         roundRect(gr, x, y, 2 * r, h, r, a); roundRect(gr, x + w - 2 * r, y, 2 * r, h, r, b);
         gr.FillGradRect(x + r, y, w - 2 * r, h, 0, a, b, 1); return a;
     }
@@ -686,7 +687,7 @@ class CtTrackList extends CtView {
     paintColumns(gr) {
         const y = this.headY, c = this.col, x = this.x, f = TYPE.small(), dim = ctDim(T.base, true), t = this.toggle;
         if (y > this.y + this.h) return;
-        if (y > this.y + this.heroH - this.scroll.offset) gr.FillSolidRect(x, y, this.w, CT.HEAD, T.base);
+        if (y > this.y + this.heroH - this.scroll.offset) HS.bg.put(gr, x, y, this.w, CT.HEAD) || gr.FillSolidRect(x, y, this.w, CT.HEAD, T.base);
         text(gr, '#', f, dim, x + c.idx, y, c.idxW, CT.HEAD, DT.C);
         if (!t || t.x > c.title + S(36)) text(gr, 'Title', f, dim, x + c.title, y, c.titleW, CT.HEAD);
         if (c.albW > 0 && !this.grouped) text(gr, 'Album', f, dim, x + c.alb, y, c.albW, CT.HEAD);
@@ -705,9 +706,12 @@ class CtTrackList extends CtView {
         const face = this.face, own = this.isPl && HS.look ? HS.look.pair(HS.plId(d.pl)) : null, tint = own || (face ? face.tint : this.host.tints.get(this.heroKey(this.playing >= 0 ? this.playing : 0))), wash = tint ? tint.wash : T.wash;
         // Thẻ rời: màu của danh sách này từ mép trên rồi tắt dần. Không có khung: bắt đầu bằng đúng màu cuối của dải visualizer cho liền mạch
         const h1 = HS.frame.on ? 0 : Math.round(H * 0.4), m = mix(T.base, wash, own ? 0.8 : face ? 0.62 : 0.48), dim = ctDim(m);
+        if (HS.bg.on) gr.FillGradRect(x, top - 1, this.w, H + 2, 90, withAlpha(wash, own ? 190 : face ? 150 : 110), withAlpha(wash, 0), 1);
+        else {
         if (h1) gr.FillGradRect(x, top - 1, this.w, h1 + 2, 90, mix(T.base, T.wash, 0.6), m, 1);
         gr.FillGradRect(x, top + h1 - (h1 ? 0 : 1), this.w, H - h1 + (h1 ? 1 : 2), 90, m, T.base, 1);
         gr.FillSolidRect(x, top + H - 1, this.w, 2, T.base);
+        }
         const i = this.playing >= 0 ? this.playing : 0;
         const img = face ? face.at(b.cov, S(8)) : ctCover(this.heroCache, this.heroKey(i), () => this.heroLeads(i), true);
         if (img !== undefined) this.heroImg = img;           // giữ bìa cũ tới khi bìa mới sẵn sàng

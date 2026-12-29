@@ -7,7 +7,7 @@
  * Menu dang cay (show co make, ham tra ve danh sach muc): muc con mo ngay duoi dong vua bam, chon mot tuy chon thi menu van mo va danh sach duoc doc lai. Muc keep, hoac nam trong nhom co dau chon, la tuy chon; con lai la lenh, bam thi dong.
  */
 const MN = HS.sized({ CHECK: '\uE73E', MORE: '\uE76C', BACK: '\uE76B', RED: RGB(255, 128, 118), GLASS: 212,
-    IC: { text: '\uE8E9', frames: '\uE81E', full: '\uE740', sound: '\uE7F5', rate: '\uEC4A', keys: '\uE765', dr: '\uE9D9', cover: '\uE8B9', menu: '\uE700', prefs: '\uE713', sleep: '\uE708' } }, () => ({ ROW: S(38), SEP: S(11), PAD: S(6), MIN: S(210), MAX: S(380), R: S(12), DEEP: S(16), WIDE: S(316), BTN: S(28) }));
+    IC: { text: '\uE8E9', font: '\uE8D2', back: '\uE91B', frames: '\uE81E', full: '\uE740', sound: '\uE7F5', rate: '\uEC4A', keys: '\uE765', dr: '\uE9D9', cover: '\uE8B9', menu: '\uE700', prefs: '\uE713', sleep: '\uE708' } }, () => ({ ROW: S(38), SEP: S(11), PAD: S(6), MIN: S(210), MAX: S(380), R: S(12), DEEP: S(16), WIDE: S(316), BTN: S(28) }));
 const mnTidy = a => a.filter(Boolean).filter((it, i, l) => it !== '-' || (i > 0 && i < l.length - 1 && l[i - 1] !== '-'));
 
 class PopupMenu extends Component {
@@ -284,6 +284,11 @@ HS.menuWhere = null;      // cho dat menu chinh, tinh lai khi doi ty le
 HS.fpsHelp = function () {
     return [{ t: 'JSplitter\'s high-resolution timers are off.', note: true }, { t: 'Preferences > Advanced > Tools >', note: true }, { t: 'JSplitter > Performance: turn on', note: true }, { t: '"Use high-resolution timers",', note: true }, { t: 'then restart foobar2000.', note: true }, '-', { t: 'Open Preferences', f: () => fb.ShowPreferences() }];
 };
+/** Hai cho dung font: ten bai va chu thuong, tieu de lon va loi bai hat. So lieu luon la Segoe UI de cot so thang hang. */
+HS.fontItems = function () {
+    const l = (t, all, now, msg, set) => ({ t, hint: (all.find(q => q[0] === now) || all[0])[1], sub: all.map(q => ({ t: q[1], on: q[0] === now, f: () => { window.NotifyOthers(msg, q[0]); set(q[0]); } })) });
+    return [l('Track names', HS.TEXTS, HS.textFace, 'hs_text', HS.setText), l('Titles and lyrics', HS.FACES, HS.face, 'hs_face', HS.setFace)];
+};
 HS.mainItems = function () {
     const roots = ['File', 'Edit', 'View', 'Playback', 'Library', 'Help'], tree = {};
     let all = []; try { all = JSON.parse(fb.EnumerateMainMenuCommands()); } catch (e) { console.log('HS menu: ' + e); }
@@ -301,6 +306,8 @@ HS.mainItems = function () {
     // Thu tu: thu nhin thay ngay, roi am thanh va dieu khien, roi viec chay ngam, sau cung la foobar2000 goc
     return [
         { t: 'Text size', ic: MN.IC.text, step: { v: at ? at[1] : HS.zoom + '%', wide: l.map(z => z[1]), less: HS.zoom > l[0][0] && (() => HS.stepZoom(-1, true)), more: HS.zoom < l[l.length - 1][0] && (() => HS.stepZoom(1, true)) } },
+        { t: 'Font', ic: MN.IC.font, sub: HS.fontItems() },
+        { t: 'Background', ic: MN.IC.back, hint: HS.bg.label(), sub: HS.bg.items() },
         { t: 'Glass frames', ic: MN.IC.frames, sw: HS.frame.mode !== 'off', f: () => { const m = HS.frame.mode === 'off' ? 'glass' : 'off'; window.NotifyOthers('hs_frame', m); HS.frame.set(m); } },
         { t: 'Full screen', ic: MN.IC.full, hint: HS.keys.label('full'), sw: !!(fb.Window && fb.Window.Fullscreen), f: () => HS.fullScreen() },
         '-', { t: 'Sound output', ic: MN.IC.sound, hint: HS.out.known ? HS.out.label() : '', sub: out },

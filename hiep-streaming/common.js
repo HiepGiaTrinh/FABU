@@ -216,7 +216,10 @@ HS.useFace(window.GetProperty(HS.FACEPROP, 'gotham'));
 HS.TEXTS = [['gotham', 'Gotham', FACE.medium, FACE.book, FACE.bold, 1, [0.036, 0.0585, 0.071]], ['product', 'Product Sans', ['SVN-Product Sans', 0], ['SVN-Product Sans', 0], ['SVN-Product Sans', 1], 1.05, [-0.025, -0.025, -0.037]],
     ['segoe', 'Segoe Variable', ['Segoe UI Variable Display Semib', 0], ['Segoe UI Variable Text', 0], ['Segoe UI Variable Display', 1], 1.04, [0, 0, 0]],
     ['montserrat', 'Montserrat', ['Montserrat SemiBold', 0], ['Montserrat Medium', 0], ['Montserrat', 1], 0.98, [-0.055, -0.055, -0.055]],
-    ['epilogue', 'Epilogue', ['Epilogue SemiBold', 0], ['Epilogue Medium', 0], ['Epilogue', 1], 0.98, [-0.136, -0.136, -0.136]]].filter((f, i) => !i || utils.CheckFont(f[2][0]));
+    ['epilogue', 'Epilogue', ['Epilogue SemiBold', 0], ['Epilogue Medium', 0], ['Epilogue', 1], 0.98, [-0.136, -0.136, -0.136]],
+    ['roboto', 'Roboto', ['Roboto Medium', 0], ['Roboto', 0], ['Roboto', 1], 1.03, [-0.07, -0.07, -0.07]],
+    ['opensans', 'Open Sans', ['Open Sans SemiBold', 0], ['Open Sans', 0], ['Open Sans', 1], 1, [-0.033, -0.033, -0.033]],
+    ['source', 'Source Sans', ['Source Sans Pro SemiBold', 0], ['Source Sans Pro', 0], ['Source Sans Pro', 1], 1.08, [-0.04, -0.04, -0.04]]].filter((f, i) => !i || utils.CheckFont(f[2][0]));
 HS.TEXTPROP = 'HS.Font ten bai'; HS.textK = 1;
 HS.useText = function (id) { const f = HS.TEXTS.find(q => q[0] === id) || HS.TEXTS[0]; HS.textFace = f[0]; FACE.medium = f[2]; FACE.book = f[3]; FACE.bold = f[4]; HS.textK = f[5]; RISE.book = f[6][0]; RISE.medium = f[6][1]; RISE.bold = f[6][2]; };
 HS.setText = function (id) { if (id === HS.textFace) return; window.SetProperty(HS.TEXTPROP, id); HS.useText(id); HS.rescale(HS.unit, HS.zoom, true); };
@@ -300,7 +303,7 @@ HS.coverBitmap = function (img, size, radius) {
 /** Nen pha mau bia, k = 0..1 (0: T.rail). */
 HS.tone = function (k) { return mix(T.rail, T.wash, k); };
 /** Mau dac cho o chon / re chuot tren nen da pha mau; k = do sang them. */
-HS.side = function (k) { return mix(HS.tone(0.5), mix(RGB(255, 255, 255), T.accent, 0.5), k); };
+HS.side = function (k) { return mix(HS.bg.on ? T.base : HS.tone(0.5), mix(RGB(255, 255, 255), T.accent, 0.5), k); };
 /** Mau thanh ben o do cao v = 0..1; mep duoi (0.35) gap dung mau dau cua thanh phat. */
 HS.sideTone = function (v) { return HS.tone(0.75 - 0.4 * Math.min(1, Math.max(0, v))); };
 /** Danh sach cuon mo dan vao nen o mep y (up: mep tren), thay vi cat ngang chu. */
@@ -311,7 +314,7 @@ HS.fadeEdge = function (gr, x, y, w, up) {
 /** Mot phan cua dai mau doc chay suot cua so, nen ve tung mang van lien nhau. */
 HS.fillSide = function (gr, x, y, w, h) {
     const H = Math.max(1, window.Height), at = v => HS.sideTone(v / H);
-    if (w > 0 && h > 0) gr.FillGradRect(x, y, w, h, 90, at(y), at(y + h), 1);
+    if (w > 0 && h > 0 && !HS.bg.put(gr, x, y, w, h)) gr.FillGradRect(x, y, w, h, 90, at(y), at(y + h), 1);
 };
 /** Chu goi y canh con tro; '' de an. */
 HS.tip = function (s) {
@@ -675,6 +678,7 @@ function on_notify_data(name, info) {
     if (name === 'hs_geo' || name === 'hs_geoask') { HS.frame.note(name, info); return; }
     if (name === 'hs_visfold') { HS.host.emit('visfold', info); return; }
     if (name === 'hs_scroll') { HS.host.emit('listscroll', info); return; }
+    if (name === 'hs_bg') { HS.bg.use(JSON.parse(info)); return; }
     if (name === 'hs_face') { HS.setFace(String(info)); return; }
     if (name === 'hs_look') { if (HS.look) HS.look.received(info); return; }
     if (name === 'hs_scale') { HS.setUnit(+info); return; }
@@ -788,7 +792,7 @@ HS.artAgain = function () {
 };
 /** Doi mau ca giao dien, troi dan sang mau moi (soft) trong 0.35 giay. */
 HS.setTint = function (accent, wash, soft, grid) {
-    const put = (a, w) => { T.accent = a; HS.wash = w; T.wash = w = HS.frame.on ? mix(w, RGB(9, 9, 11), 0.42) : w; T.base = mix(BASE, w, 0.12); T.raised = mix(RAISED, w, 0.14); T.onAccent = luminance(a) > 0.3 ? RGB(10, 10, 11) : RGB(255, 255, 255); };
+    const put = (a, w) => { T.accent = a; HS.wash = w; T.wash = w = HS.frame.on ? mix(w, RGB(9, 9, 11), 0.42) : w; T.base = HS.bg.base(w); T.raised = mix(RAISED, w, 0.14); T.onAccent = luminance(a) > 0.3 ? RGB(10, 10, 11) : RGB(255, 255, 255); };
     const a0 = T.accent, w0 = HS.wash || T.wash, X = HS.frame, g0 = X.grid; grid = grid || g0; HS.stopAnim('tint');
     if (!soft || !window.IsVisible || (a0 === accent && w0 === wash && String(g0) === String(grid))) { put(accent, wash); X.put(grid); return; }
     let k = 0;
@@ -815,7 +819,7 @@ HS.tintTake = function () {
     const m = HS.tintMemo, h = HS.now.handle; if (!m || !h || m.key !== HS.tintKey(h)) return false;
     clearTimeout(HS.tintWait); HS.tintWait = 0; const ticket = ++artTicket; HS.now.img = null; HS.tintApply(m, ticket > 2); return true;
 };
-HS.tintApply = function (c, soft) { HS.setTint(c.accent, c.wash, soft, c.grid); window.SetProperty('HS.Mau cuoi', c.accent + ',' + c.wash); if (c.grid && HS.frame.role) window.SetProperty('HS.Nen cuoi', JSON.stringify(c.grid)); HS.host.emit('now'); window.Repaint(); };
+HS.tintApply = function (c, soft) { if (c.px) HS.bg.take(c.px, soft); HS.setTint(c.accent, c.wash, soft, c.grid); window.SetProperty('HS.Mau cuoi', c.accent + ',' + c.wash); if (c.grid && HS.frame.role) window.SetProperty('HS.Nen cuoi', JSON.stringify(c.grid)); HS.host.emit('now'); window.Repaint(); };
 /** Khung vua (nap) lai: dung ngay mau dang co cua giao dien, khong nhay ve mau mac dinh trong luc cho. */
 HS.tintLast = function () { const p = String(window.GetProperty('HS.Mau cuoi', '')).split(',').map(Number); return p.length === 2 && p[0] && p[1] ? p : null; };
 /** Hoi mau cho toi khi co: khung Dang phat co the cung dang nap lai (doi man hinh, doi co chu) nen cau hoi hay cau tra loi dau co the mat. */
@@ -842,9 +846,9 @@ HS.loadNow = function () {
     HS.host.emit('track');
     const done = img => {
         if (ticket !== artTicket) return;
-        const c = HS.coloursFromImage(img); c.grid = HS.frame.role ? HS.frame.fromImage(img) || HS.frame.plain(c.wash) : null;
+        const c = HS.coloursFromImage(img); const X = HS.bg, own = X.mode === 'cover'; c.px = own ? (img && X.sample(img)) || X.plain(c.wash) : ''; c.grid = HS.frame.role ? HS.frame.fromImage(own && img ? X.crop(img) : img) || HS.frame.plain(c.wash) : null;
         try { HS.now.img = img && HS.artKeep ? HS.shrink(img, S(HS.artKeep)) : null; } catch (e) { HS.now.img = null; console.log('HS art: ' + e); }
-        if (HS.tintOwner) { HS.tintMemo = { key: HS.tintKey(h), accent: c.accent, wash: c.wash, grid: c.grid }; window.NotifyOthers('hs_tint', JSON.stringify(HS.tintMemo)); }
+        if (HS.tintOwner) { HS.tintMemo = { key: HS.tintKey(h), accent: c.accent, wash: c.wash, grid: c.grid, px: c.px }; window.NotifyOthers('hs_tint', JSON.stringify(HS.tintMemo)); }
         HS.tintApply(c, ticket > 1);
     };
     if (HS.tintShared) { HS.tintAsk(h, done); return; }
@@ -888,7 +892,7 @@ HS.frame = {
     },
     /** Phan danh cho noi dung trong panel w x h. */
     place(w, h) {
-        if (!this.on) return this.card = { x: 0, y: 0, w, h }; const s = FRSIDES[this.role] || '', p = c => s.indexOf(c) >= 0 ? FR.out : FR.gap, x = p('l'), y = p('t');
+        if (!this.on) { if (this.role) this.tell(w, h); return this.card = { x: 0, y: 0, w, h }; } const s = FRSIDES[this.role] || '', p = c => s.indexOf(c) >= 0 ? FR.out : FR.gap, x = p('l'), y = p('t');
         this.art = null; this.tell(w, h); return this.card = { x, y, w: Math.max(1, w - x - p('r')), h: Math.max(1, h - y - p('b')) };
     },
     /** Be day hai khe theo mot chieu (px thiet ke), cong vao gioi han kich thuoc cua panel. */
@@ -897,7 +901,7 @@ HS.frame = {
     send() { const g = this.geo[this.role]; if (g) window.NotifyOthers('hs_geo', JSON.stringify({ r: this.role, w: g.w, h: g.h })); },
     note(name, info) {
         if (name === 'hs_geoask') { this.send(); return; }
-        const d = JSON.parse(info), g = this.geo[d.r]; if (g && g.w === d.w && g.h === d.h) return; this.geo[d.r] = { w: d.w, h: d.h }; this.art = null; if (this.on) window.Repaint();
+        const d = JSON.parse(info), g = this.geo[d.r]; if (g && g.w === d.w && g.h === d.h) return; this.geo[d.r] = { w: d.w, h: d.h }; this.art = null; if (this.on || HS.bg.on) window.Repaint();
     },
     set(mode) { if (mode === this.mode) return; window.SetProperty(HS.FRAMEPROP, mode); this.mode = mode; this.art = null; HS.setTint(T.accent, HS.wash || T.wash, false); if (HS.locked) HS.lockSize(HS.locked); HS.host.relay(); HS.host.emit('frame'); window.Repaint(); },
     /** Goc tren trai cua panel nay trong cua so, va co ca cua so. */
@@ -932,7 +936,7 @@ HS.frame = {
         return mix(mix(g[o], g[o + 1], p), mix(g[o + FRG.w], g[o + FRG.w + 1], p), ease(y - j));
     },
     plain(c) { const k = this.even.apply(this, toRGB(c)); return Array.from({ length: FRG.w * FRG.h }, () => k); },
-    put(grid) { this.grid = grid; this.art = null; },
+    put(grid) { this.raw = grid; this.grid = HS.bg.grid || grid; this.art = null; },      // raw: mau theo bia, dung lai khi tat anh rieng
     build(w, h) {
         const c = this.card, q = this.spot(w, h), N = 16, at = (x, y) => this.at((q.x + x) / q.W, (q.y + y) / q.H), row = y => { const l = []; for (let i = 0; i <= N; i++) l.push(i / N, at(w * i / N, y)); return l; }, col = x => { const l = []; for (let i = 0; i <= N; i++) l.push(i / N, at(x, c.y + c.h * i / N)); return l; };
         const r = Math.min(FR.r, c.w >> 1, c.h >> 1), x2 = c.x + c.w, y2 = c.y + c.h;
@@ -990,6 +994,136 @@ HS.frost = {
     }
 };
 
+// ---------- Hinh nen ----------
+/**
+ * Mot anh trai lien sau moi khung: bia dang phat lam nhoe (cover) hoac anh nguoi dung chon (file). Moi khung cat san dung phan cua minh, da lam toi, nen luc ve chi con chep anh.
+ * Bia chi truyen giua cac khung duoi dang luoi 32 x 32 mau (px), khung khac khong phai giai nen bia. Tat thi khong giu anh nao.
+ * Cho nao von to nen dac (T.base, HS.tone) thi goi put(): tra ve false khi khong co hinh nen de cho do to nhu cu.
+ */
+HS.BGPROP = 'HS.Hinh nen';
+const BGD = { ink: RGB(9, 9, 11), n: 32, pad: 2, up: 6, dims: [108, 84, 62, 45, 31], turn: ['now', 'list', 'side', 'lyr', 'vis', 'bar'] };      // dims: do sang cho phep o cho sang nhat cua anh
+HS.bg = {
+    /** m: off | cover | file; d: muc trong dims; b: lam nhoe anh rieng; f: ten file trong backgrounds. */
+    opt: (s => { try { const o = JSON.parse(window.GetProperty(HS.BGPROP, '')); if (o && typeof o === 'object') Object.assign(s, o); } catch (e) { } return s; })({ m: 'off', d: 2, b: true, f: '' }),
+    DIR: (fb.ProfilePath || '') + 'hiep-streaming\\backgrounds\\', src: null, px: '', cur: null, old: null, k: 1, grid: null, stat: null, veil: 1, low: BASE, top: BASE, topL: 0, seen: '', job: 0, wait: 0, dust: null,
+    get mode() { return this.opt.m; }, get on() { return !!this.cur; },
+    small(f) { return f.replace(/\.jpg$/, '-s.jpg'); },
+    start() { if (this.mode === 'cover') this.take(this.last(), false); else if (this.mode === 'file') this.load(false); },
+    /** Vua mo, chua co bia: dung tam tu dai mau 8 x 6 cua khung da nho san (HS.Nen cuoi); '' neu chua co. Khong luu rieng anh nen: foobar chep moi thuoc tinh cua khung toi vai chuc lan trong theme. */
+    last() {
+        const g = HS.frame.raw || HS.frame.grid, n = BGD.n; if (!g || g.length !== FRG.w * FRG.h) return ''; const l = [];
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) l.push.apply(l, toRGB(g[Math.min(FRG.h - 1, Math.max(0, Math.floor(((y + 0.5) / n - 0.2) / 0.6 * FRG.h))) * FRG.w + Math.floor(x * FRG.w / n)])); return this.hex(l);
+    },
+    /** Nhan lua chon (menu o khung nay, hoac khung khac bao sang). */
+    use(o) {
+        const was = this.opt, n = Object.assign({}, was, o); if (['m', 'd', 'b', 'f'].every(k => n[k] === was[k])) return; this.opt = n; window.SetProperty(HS.BGPROP, JSON.stringify(n));
+        if (n.m === 'off') { this.job++; clearTimeout(this.wait); HS.stopAnim('bg'); this.cur = this.old = this.src = this.grid = this.dust = null; this.px = ''; }
+        else if (n.m !== was.m || (n.m === 'file' && n.f !== was.f)) {
+            this.grid = null; this.px = ''; if (n.m === 'file') this.load(true); else if (!HS.now.handle) this.take(this.last() || this.plain(HS.wash || T.wash), true); else if (!HS.tintShared) HS.loadNow();
+        } else { this.level(); this.next(true, 0); }
+        this.settle(); window.Repaint();
+    },
+    send(o) { window.NotifyOthers('hs_bg', JSON.stringify(o)); this.use(o); },
+    settle() { T.base = this.base(HS.wash || T.wash); HS.frame.put(HS.frame.raw || HS.frame.grid); },
+    /** T.base theo mau bia w; dang co hinh nen thi la mau trung binh cua nen that, de chu mo va mau pha tinh dung. */
+    base(w) { return this.cur ? this.low : mix(BASE, w, 0.12); },
+    hex(l) { let s = ''; for (let i = 0; i < l.length; i++) s += (l[i] < 16 ? '0' : '') + l[i].toString(16); return s; },
+    plain(c) { return this.hex(toRGB(c).map(Math.round)).repeat(BGD.n * BGD.n); },
+    /** Luoi mau cua anh; '' neu khong doc duoc. Bo hang ngoai cung vi thu nho hay lam mo mep. */
+    sample(img, whole) {
+        try {
+            const q = Math.min(img.Width, img.Height), sq = whole || img.Width === img.Height ? img : img.Clone((img.Width - q) >> 1, (img.Height - q) >> 1, q, q), n = BGD.n, m = n + 2, p = sq.Resize(m, m, 2).GetPixelData('rgb24'); if (!p || p.length < m * m * 3) return '';
+            let s = ''; for (let y = 1; y <= n; y++) s += this.hex(p.slice((y * m + 1) * 3, (y * m + 1 + n) * 3)); return s;
+        } catch (e) { console.log('HS background: ' + e); return ''; }
+    },
+    /** Phan anh se thay trong cua so, de mau khe quanh cac the khop voi anh. */
+    crop(img) { const q = HS.frame.spot(Math.max(1, window.Width), Math.max(1, window.Height)), k = Math.min(img.Width / q.W, img.Height / q.H), w = Math.max(1, Math.floor(q.W * k)), h = Math.max(1, Math.floor(q.H * k)); return img.Clone((img.Width - w) >> 1, (img.Height - h) >> 1, w, h); },
+    /** Mau bia dam hon va deu sang hon, cho trang xam thi ha toi de nhuong cho mau: phu toi len roi van trong, khong duc va khong loang lo. */
+    rich(px) {
+        const l = [], n = px.length / 6; let m = 0; for (let i = 0; i < n; i++) { const v = parseInt(px.substr(i * 6, 6), 16), r = v >> 16, g = v >> 8 & 255, b = v & 255, y = 0.2126 * r + 0.7152 * g + 0.0722 * b, d = y * (0.32 + 0.68 * Math.min(1, (Math.max(r, g, b) - Math.min(r, g, b)) / 90)); m += d / n; l.push([r - y, g - y, b - y, d]); }
+        return l.map(c => { const y = c[3] + (m - c[3]) * 0.4, hi = Math.max(c[0], c[1], c[2]), lo = Math.min(c[0], c[1], c[2]), k = Math.min(1.65 - 0.65 * Math.min(1, (hi - lo) / 160), hi > 0 ? (255 - y) / hi : 9, lo < 0 ? y / -lo : 9); return this.hex([0, 1, 2].map(i => Math.max(0, Math.min(255, Math.round(y + c[i] * k))))); }).join('');
+    },
+    /** Bia moi cua bai dang phat. */
+    take(px, soft) {
+        if (this.mode !== 'cover' || !px || px.length !== BGD.n * BGD.n * 6 || (px === this.px && this.src)) return; this.px = px; px = this.rich(px);
+        try {
+            const n = BGD.n, p = BGD.pad, u = BGD.up, N = n + 2 * p, im = GX.CreateImage(N, N), g = im.GetGraphics(), at = v => Math.min(n - 1, Math.max(0, v - p));
+            for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = (at(y) * n + at(x)) * 6; g.FillSolidRect(x, y, 1, 1, (0xff000000 | parseInt(px.substr(o, 6), 16)) >>> 0); }
+            im.ReleaseGraphics(g); const s = im.Resize(N * u, N * u, 7); s.StackBlur(9); this.src = { im: s, x: p * u, y: p * u, w: n * u, h: n * u };
+        } catch (e) { console.log('HS background: ' + e); return; }
+        this.weigh(px); this.next(soft, 25 * Math.max(0, BGD.turn.indexOf(HS.frame.role)));      // cac khung lam lan luot, khong don vao mot luc
+    },
+    /** Anh rieng: chi giu ban nho; ban lon chi mo luc cat, khi khong lam nhoe. */
+    load(soft) {
+        const id = ++this.job, f = this.opt.f; if (!f) return;
+        GX.LoadImageAsyncV2(window.ID, this.DIR + this.small(f)).then(im => {
+            if (id !== this.job || !im) return; this.weigh(this.sample(im, true));
+            const s = im.Resize(im.Width, im.Height, 2); s.StackBlur(Math.max(2, Math.round(im.Width * 0.012))); this.src = { im: s, x: 2, y: 2, w: im.Width - 4, h: im.Height - 4 }; this.next(soft, 0);
+        }).catch(e => console.log('HS background: ' + e));
+    },
+    /** Do cho sang nhat va mau trung binh cua anh. */
+    weigh(px) {
+        const l = [], a = [0, 0, 0], n = px.length / 6; for (let i = 0; i < n; i++) { const v = parseInt(px.substr(i * 6, 6), 16), r = v >> 16, g = v >> 8 & 255, b = v & 255; a[0] += r; a[1] += g; a[2] += b; l.push(Math.max(0.2126 * r + 0.7152 * g + 0.0722 * b, 0.62 * Math.max(r, g, b))); }      // do, lam ruc co do sang thap nhung van choi: tinh theo ca kenh manh nhat
+        l.sort((x, y) => x - y); this.stat = n ? { hi: l[Math.floor(n * 0.96)], peak: l[Math.floor(n * 0.99)], c: a.map(v => v / n) } : { hi: 255, peak: 255, c: [90, 90, 90] }; this.level();
+    },
+    /** Man toi phu len anh: vua du de cho sang nhat khong qua muc da chon, anh toi san thi phu it. */
+    level() {
+        const s = this.stat, y = toRGB(BGD.ink)[1]; if (!s) return; const to = BGD.dims[this.opt.d] || BGD.dims[2], h = Math.round(this.mode === 'file' && !this.opt.b ? s.peak : s.hi), v = this.veil = h <= y ? 0.2 : Math.min(0.96, Math.max(0.2, (h - to) / (h - y)));      // anh net: tinh theo dom sang nhat, vi no khong bi lam nhoe di
+        this.low = mix(RGB.apply(null, s.c.map(Math.round)), BGD.ink, v); this.top = mix(RGB(h, h, h), BGD.ink, v); this.topL = luminance(this.top);
+    },
+    next(soft, ms) { clearTimeout(this.wait); this.wait = setTimeout(() => { this.wait = 0; this.make(soft); }, ms); },
+    make(soft) {
+        const w = window.Width, h = window.Height, s = this.src; if (!s || this.mode === 'off' || !(w > 0 && h > 0)) return; const id = ++this.job, end = q => { if (id === this.job) { try { this.show(this.cut(q), soft); } catch (e) { console.log('HS background: ' + e); } } };
+        if (this.mode !== 'file' || this.opt.b) { end(s); return; }
+        GX.LoadImageAsyncV2(window.ID, this.DIR + this.opt.f).then(im => end(im ? { im, x: 0, y: 0, w: im.Width, h: im.Height, sharp: true } : s), () => end(s));
+    },
+    where(w, h) { const q = HS.frame.spot(w, h); return [w, h, q.x, q.y, q.W, q.H].join(); },
+    /** Cat phan anh nam sau khung nay, phu toi, rac hat rat min cho dai mau khong thay bac. */
+    cut(s) {
+        const w = window.Width, h = window.Height, q = HS.frame.spot(w, h), k = Math.max(q.W / s.w, q.H / s.h), im = GX.CreateImage(w, h), g = im.GetGraphics();
+        try {
+            g.FillSolidRect(0, 0, w, h, BGD.ink); g.SetInterpolationMode(s.sharp ? 7 : 6); g.DrawImage(s.im, 0, 0, w, h, s.x + (s.w - q.W / k) / 2 + q.x / k, s.y + (s.h - q.H / k) / 2 + q.y / k, w / k, h / k);
+            g.FillSolidRect(0, 0, w, h, withAlpha(BGD.ink, Math.round(255 * this.veil)));
+            if (!s.sharp) { const d = this.grain(), n = d.Width; for (let y = 0; y < h; y += n) for (let x = 0; x < w; x += n) g.DrawImage(d, x, y, n, n, 0, 0, n, n); }
+        } finally { im.ReleaseGraphics(g); }
+        return { im, w, h, key: this.where(w, h) };
+    },
+    grain() {
+        if (this.dust) return this.dust; const n = 96, im = GX.CreateImage(n, n), g = im.GetGraphics();
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = Math.floor(Math.random() * 4); if (a) g.FillSolidRect(x, y, 1, 1, RGBA(255, 255, 255, a)); } im.ReleaseGraphics(g); return this.dust = im;
+    },
+    show(c, soft) {
+        const was = this.cur; HS.stopAnim('bg'); this.old = null; this.k = 1; this.cur = c; this.seen = c.key; if (this.mode === 'file' && this.src) this.grid = HS.frame.fromImage(this.crop(this.src.im)); this.settle();
+        if (soft && was && window.IsVisible) { this.old = was; this.k = 0; HS.animate('bg', dt => { this.k = Math.min(1, this.k + dt / 0.5); if (this.k === 1) this.old = null; window.Repaint(); return this.k < 1; }); }
+        window.Repaint();
+    },
+    /** Khung doi co hoac doi cho trong cua so: dung tam anh cu, yen mot chut thi cat lai. */
+    check() { if (!this.cur) return; const w = window.Width, h = window.Height, k = w > 0 && h > 0 ? this.where(w, h) : this.seen; if (k !== this.seen) { this.seen = k; this.next(false, 140); } },
+    /** Ve phan nen o cho (x, y, w, h) cua khung; a: do dam. false: dang khong co hinh nen. */
+    put(gr, x, y, w, h, a) {
+        const c = this.cur; if (!c) return false; if (!(w > 0 && h > 0)) return true; if (a === undefined) a = 255; const W = window.Width, H = window.Height, R = Math.round;
+        const one = (q, v) => { const s = q.w === W && q.h === H; if (v > 0) gr.DrawImage(q.im, x, y, w, h, s ? x : R(x * q.w / W), s ? y : R(y * q.h / H), s ? w : Math.max(1, R(w * q.w / W)), s ? h : Math.max(1, R(h * q.h / H)), 0, v); };
+        if (this.old) { one(this.old, a); one(c, Math.round(a * this.k)); } else one(c, a); return true;
+    },
+    /** Dai mo dan vao nen; up: dac o mep tren. */
+    fade(gr, x, y, w, h, up) {
+        if (!this.cur) return false; const n = Math.max(1, Math.min(8, Math.floor(h))); for (let i = 0; i < n; i++) { const a = Math.round(h * i / n), b = Math.round(h * (i + 1) / n), v = (i + 0.5) / n; this.put(gr, x, y + a, w, b - a, Math.round(255 * (up ? 1 - v : v))); } return true;
+    },
+    label() { return this.mode === 'off' ? 'Off' : this.mode === 'cover' ? 'Album cover' : 'Picture'; },
+    /** Muc Background trong menu chinh. */
+    items() {
+        const o = this.opt, n = BGD.dims.length, pc = d => Math.round(100 * (n - d) / n) + '%', pick = !!HS.look && !!HS.look.pickBack;
+        return [
+            { t: 'Off', on: o.m === 'off', f: () => this.send({ m: 'off' }) }, { t: 'Playing album cover', on: o.m === 'cover', f: () => this.send({ m: 'cover' }) },
+            o.f ? { t: 'My picture', on: o.m === 'file', f: () => this.send({ m: 'file' }) } : null, pick ? { t: o.f ? 'Choose another picture…' : 'Choose a picture…', f: () => HS.look.pickBack() } : null,
+            o.m === 'off' ? null : { t: 'Brightness', step: { v: pc(o.d), wide: ['100%'], less: o.d < n - 1 && (() => this.send({ d: o.d + 1 })), more: o.d > 0 && (() => this.send({ d: o.d - 1 })) } },
+            o.m === 'file' ? { t: 'Blur the picture', sw: o.b, f: () => this.send({ b: !this.opt.b }) } : null
+        ].filter(Boolean);
+    }
+};
+/** Nen cua dong dang re chuot hay dang chon: dac nhu HS.side, co hinh nen thi trong de anh van lien. */
+HS.lit = function (k) { return HS.bg.on ? withAlpha(mix(RGB(255, 255, 255), T.accent, 0.5), Math.round(255 * k)) : HS.side(k); };
+
 // ---------- Host: noi callback toan cuc -> component ----------
 HS.host = {
     items: [], hot: null, captured: null, focused: null, mx: 0, my: 0, layoutFn: null, bg: T.base,
@@ -999,7 +1133,7 @@ HS.host = {
         const w = new Component(); w.event = (n, k) => { if (n === 'cover' && HS.now.handle && HS.artKey(HS.now.handle) === k) HS.loadNow(); }; items.push(w);
         this.items = items; this.layoutFn = layoutFn; if (bg !== undefined) this.bg = bg;
         this.relay();
-        HS.loadNow();
+        HS.bg.start(); HS.loadNow();
     },
     /** Xep lai bo cuc trong long the. layoutFn(w, h, x, y). */
     relay() { const w = window.Width, h = window.Height; if (!(w > 0 && h > 0) || !this.layoutFn) return; const c = HS.frame.place(w, h); this.layoutFn(c.w, c.h, c.x, c.y); },
@@ -1032,7 +1166,7 @@ function on_paint(gr) {
     HS.draw(gr); const F = HS.fade; if (F) { const w = F.im.Width, h = F.im.Height; gr.DrawImage(F.im, Math.round((window.Width - w) * HS.fadeAt[0]), Math.round((window.Height - h) * HS.fadeAt[1]), w, h, 0, 0, w, h, 0, Math.round(255 * F.a)); }
 }
 HS.draw = function (gr) {
-    gr.FillSolidRect(0, 0, window.Width, window.Height, HS.host.bg === BASE ? T.base : HS.host.bg);
+    HS.bg.check(); if (!HS.bg.put(gr, 0, 0, window.Width, window.Height)) gr.FillSolidRect(0, 0, window.Width, window.Height, HS.host.bg === BASE ? T.base : HS.host.bg);
     HS.host.items.forEach(c => { if (c !== HS.menuBox && c.w > 0 && c.h > 0) c.paint(gr); });
     HS.frame.paint(gr); const m = HS.menuBox; if (m && m.w > 0 && m.h > 0) m.paint(gr);
     HS.pan.paint(gr);

@@ -74,7 +74,7 @@ class FindPop extends Component {
     // ---------- Ve ----------
     paint(gr) {
         if (!this.on) return; const c = this.card, p = S(20), t = this.top, bg = this.bg = mix(T.raised, T.wash, 0.22), dim = ctDim(bg), off = this.scroll.offset, y0 = c.y + t; if (!this.covers) this.covers = new CoverCache(S(40), S(5), 80, () => { if (this.on) this.repaint(); });
-        gr.FillSolidRect(this.x, this.y, this.w, this.h, bg);
+        HS.bg.put(gr, this.x, this.y, this.w, this.h); gr.FillSolidRect(this.x, this.y, this.w, this.h, HS.bg.on ? withAlpha(bg, 120) : bg);
         text(gr, 'Results for “' + this.query + '”', TYPE.section(), T.text, c.x + p, c.y + S(16), c.w - 2 * p - S(36), S(24)); const D = !!this.pool;
         text(gr, this.sel.size > 1 ? this.sel.size + ' selected, drag them into the playlist' : !D ? 'Searching…' : this.count ? 'Drag a track to where you want it' : '', TYPE.small(), dim, c.x + p, c.y + S(42), c.w - 2 * p - S(36), S(20));
         const b = this.btn = { x: c.x + c.w - S(46), y: c.y + S(14), w: S(32), h: S(32) }, hx = this.hot && this.hot.z === 'x'; if (hx) circle(gr, b.x, b.y, b.w, RGBA(255, 255, 255, 30)); icon(gr, ICON.clear, 12, hx ? T.text : dim, b.x, b.y, b.w, b.h);

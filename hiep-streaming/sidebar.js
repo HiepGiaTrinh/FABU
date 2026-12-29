@@ -428,7 +428,7 @@ class Sidebar extends Component {
         this._paintSearch(gr);
         const mb = this.b.menu;
         if (mb) {
-            if (this.over === SB.MENU) roundRect(gr, mb.x, mb.y, mb.w, mb.h, S(8), HS.side(this.press === SB.MENU ? 0.16 : 0.09));
+            if (this.over === SB.MENU) roundRect(gr, mb.x, mb.y, mb.w, mb.h, S(8), HS.lit(this.press === SB.MENU ? 0.16 : 0.09));
             icon(gr, ICON.menu, 16, this.over === SB.MENU ? T.text : T.sub, mb.x, mb.y, mb.w, mb.h);
         }
         this._paintNav(gr, this.b.nav[0], SB.NAV_LIST, ICON.artist, 'Artists', this.view === 'artists' || this.view === 'artist');
@@ -448,7 +448,7 @@ class Sidebar extends Component {
     _ring(gr, x, y, w, h, fill) { const t = S(2); roundRect(gr, x, y, w, h, S(8), T.accent); roundRect(gr, x + t, y + t, w - 2 * t, h - 2 * t, S(8) - t, fill); }
     /** Danh sach mo dan vao nen the o mep y (up: mep tren). far: con cuon duoc bao xa ve phia do, sat mep thi tu ngan lai roi mat. */
     _fade(gr, y, up, far) {
-        const h = Math.min(S(24), Math.round(far)); if (h < 1) return; const c = HS.sideTone(y / Math.max(1, window.Height)), a = withAlpha(c, 0), m = withAlpha(c, 150);
+        const h = Math.min(S(24), Math.round(far)); if (h < 1 || HS.bg.fade(gr, this.x, up ? y : y - h, this.w, h, up)) return; const c = HS.sideTone(y / Math.max(1, window.Height)), a = withAlpha(c, 0), m = withAlpha(c, 150);
         gr.FillGradRectV2(this.x, up ? y : y - h, this.w, h, 90, up ? [0, c, 0.45, m, 1, a] : [0, a, 0.55, m, 1, c]);
     }
     _paintSearch(gr) {
@@ -457,7 +457,7 @@ class Sidebar extends Component {
             const t = S(2);
             roundRect(gr, s.x, s.y, s.w, s.h, r, T.accent);
             roundRect(gr, s.x + t, s.y + t, s.w - 2 * t, s.h - 2 * t, r - t, HS.side(0.08));
-        } else roundRect(gr, s.x, s.y, s.w, s.h, r, this.over === SB.SEARCH || this.over === SB.CLEAR ? HS.side(0.09) : HS.side(0.08));
+        } else roundRect(gr, s.x, s.y, s.w, s.h, r, this.over === SB.SEARCH || this.over === SB.CLEAR ? HS.lit(0.12) : HS.lit(0.08));
         icon(gr, ICON.search, 16, typing || this.query ? T.text : T.sub, s.x + S(12), s.y, S(20), s.h);
 
         const fx = this._fieldX(), fw = this._fieldW(), font = TYPE.meta();
@@ -483,7 +483,7 @@ class Sidebar extends Component {
     }
     _paintNav(gr, b, zone, glyph, label, on) {
         const hot = this.over === zone, pad = S(1);
-        if (on || hot) roundRect(gr, b.x, b.y + pad, b.w, b.h - 2 * pad, S(8), on ? HS.side(0.16) : HS.side(0.09));
+        if (on || hot) roundRect(gr, b.x, b.y + pad, b.w, b.h - 2 * pad, S(8), on ? HS.lit(0.16) : HS.lit(0.09));
         icon(gr, glyph, 18, on ? T.accent : hot ? T.text : T.sub, b.x + S(7), b.y, S(20), b.h);
         if (!b.slim) text(gr, label, TYPE.name(), on || hot ? T.text : sideInk(), b.x + S(36), b.y, b.w - S(40), b.h);
     }
@@ -505,7 +505,7 @@ class Sidebar extends Component {
                 const o = Math.max(1, S(1));
                 roundRect(gr, l.x, y + pad, l.w, row - 2 * pad, S(8), T.accent);
                 roundRect(gr, l.x + o, y + pad + o, l.w - 2 * o, row - 2 * pad - 2 * o, S(8) - o, HS.side(0.16));
-            } else if (on || hot) roundRect(gr, l.x, y + pad, l.w, row - 2 * pad, S(8), on ? HS.side(0.16) : HS.side(0.09));
+            } else if (on || hot) roundRect(gr, l.x, y + pad, l.w, row - 2 * pad, S(8), on ? HS.lit(0.16) : HS.lit(0.09));
             let end = right;
             if (f.dir) {
                 if (!f.label) { f.label = fmtCount(f.count); f.labelW = this._measure(f.label, small); }

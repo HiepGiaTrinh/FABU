@@ -92,7 +92,7 @@ class Specs extends Component {
     }
     paint(gr) {
         const x = this.x + this.pad, right = this.x + this.w - this.pad, top = this.y + this.headH, bottom = this.y + this.h;
-        gr.FillGradRect(this.x, this.y - 1, this.w, this.h + 1, 90, !this.wash ? T.wash : HS.frame.on ? mix(this.wash, RGB(9, 9, 11), 0.42) : this.wash, T.base, 1);
+        if (!HS.bg.put(gr, this.x, this.y, this.w, this.h)) gr.FillGradRect(this.x, this.y - 1, this.w, this.h + 1, 90, !this.wash ? T.wash : HS.frame.on ? mix(this.wash, RGB(9, 9, 11), 0.42) : this.wash, T.base, 1);
         const b = this.back;
         if (this.overBack) roundRect(gr, b.x, b.y, b.w, b.h, Math.floor(b.h / 2), RGBA(255, 255, 255, 24));
         icon(gr, ICON.back, 12, this.overBack ? T.text : T.sub, b.x + S(4), b.y, S(28), b.h);
@@ -113,7 +113,7 @@ class Specs extends Component {
             text(gr, done ? 'Copied' : r.value, TYPE.small(), done ? T.accent : r.label === 'Bit depth' && parseInt(r.value, 10) >= 24 ? T.gold : T.text, x + this.labelW, y, right - x - this.labelW, r.h);
         });
         if (clip) gr.PopClip();
-        if (this.scroll.offset < this.scroll.max && this.h > S(200)) { const e = S(22); gr.FillGradRect(this.x, bottom - e, this.w, e, 90, withAlpha(T.base, 0), T.base, 1); }      // chu chui dan vao dai thong so, khong bi cat ngang
+        if (this.scroll.offset < this.scroll.max && this.h > S(200)) { const e = S(22); if (!HS.bg.fade(gr, this.x, bottom - e, this.w, e)) gr.FillGradRect(this.x, bottom - e, this.w, e, 90, withAlpha(T.base, 0), T.base, 1); }      // chu chui dan vao dai thong so, khong bi cat ngang
         this.scroll.paint(gr);
     }
     /** Bia nho o dau khung: bam de xem lon. */
@@ -180,7 +180,7 @@ class SpecStrip extends Component {
         this.repaint();
     }
     paint(gr) {
-        gr.FillSolidRect(this.x, this.y, this.w, this.h, T.base);
+        if (!HS.bg.put(gr, this.x, this.y, this.w, this.h)) gr.FillSolidRect(this.x, this.y, this.w, this.h, T.base);
         if (!this.items.length) return;
         const pad = S(16), bh = S(24), y = this.y + Math.round((this.h - bh) / 2) - S(4), iconX = this.x + this.w - pad - S(24);
         let x = this.x + pad;

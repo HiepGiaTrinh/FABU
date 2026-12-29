@@ -55,6 +55,7 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 ## Tính năng
 
 - **Màu theo bìa album** cho cả cửa sổ, khung kính bật tắt được.
+- **Hình nền**: bìa album đang phát làm mờ, tự đổi theo bài, hoặc ảnh của bạn (mờ hay nét). Chỉnh độ sáng 5 mức, ảnh tự tối vừa đủ để chữ luôn dễ đọc.
 - **Lời nhạc** chạy theo bài, có bản lớn giữa màn hình, chỉnh nhanh chậm và cỡ chữ cho từng bài. Không có lời thì tự tìm thêm ở LRCLIB và lyrics.ovh. Vẫn không ra thì có cửa sổ **Find lyrics**: sửa tên bài, xem trước từng bản rồi chọn, mở LyricFind hoặc Google trong trình duyệt, dán lời vừa chép.
 - **Hàng đợi**: kéo thả để xếp, kéo sang trái để bỏ, *Play next from here*, giữ đúng thứ tự khi phát ngẫu nhiên.
 - **Artists, Albums** dạng lưới, logo Hi-Res cho album từ 24 bit.
@@ -65,7 +66,8 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 
 ## Dùng nhanh
 
-- Nút ba gạch góc trên trái: cỡ chữ, khung kính, toàn màn hình, đầu ra âm thanh, hẹn giờ tắt nhạc, phím tắt. Menu gốc của foobar2000 nằm ở mục *foobar2000 menu*.
+- Nút ba gạch góc trên trái: cỡ chữ, font, hình nền, khung kính, toàn màn hình, đầu ra âm thanh, hẹn giờ tắt nhạc, phím tắt. Menu gốc của foobar2000 nằm ở mục *foobar2000 menu*.
+- Đổi font: nút ba gạch > *Font*. Chỉ hiện những font đã cài trong Windows và đủ dấu tiếng Việt.
 - Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
 - Chuột phải vào bài hát: thêm vào hàng đợi, tìm bìa khác, xem thông tin.
 - Phím tắt mặc định: phím cách phát / tạm dừng, Ctrl+Phải / Ctrl+Trái chuyển bài, Shift+Phải / Shift+Trái tua 10 giây, Ctrl+Lên / Ctrl+Xuống chỉnh âm lượng, Ctrl+M tắt tiếng, Ctrl + / Ctrl - tăng giảm cỡ chữ (Ctrl+0 về mặc định), F11 toàn màn hình.

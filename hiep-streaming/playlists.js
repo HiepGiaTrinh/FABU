@@ -47,7 +47,7 @@ class TypeAhead {
     paint(gr, side, x, y, h) {
         if (!this.text) return;
         const f = TYPE.smallBold(), s = this.miss ? this.text + '  no match' : this.text, w = Math.min(S(170), side._measure(s, f) + S(18)), b = S(22);
-        roundRect(gr, x - w, y + Math.round((h - b) / 2), w, b, S(6), this.miss ? HS.side(0.08) : withAlpha(T.accent, 48));
+        roundRect(gr, x - w, y + Math.round((h - b) / 2), w, b, S(6), this.miss ? HS.lit(0.08) : withAlpha(T.accent, 48));
         text(gr, s, f, this.miss ? T.sub : T.accent, x - w, y, w, h, DT.C);
     }
 }
@@ -199,14 +199,14 @@ class PlaylistPane extends Component {
         const a = this.add;
         if (dropping) {
             const on = this.drop === n;
-            if (on) this.side._ring(gr, l.x, h.y + S(1), l.w, h.h - S(2), HS.side(0.16)); else roundRect(gr, l.x, h.y + S(1), l.w, h.h - S(2), S(8), HS.side(0.08));
+            if (on) this.side._ring(gr, l.x, h.y + S(1), l.w, h.h - S(2), HS.side(0.16)); else roundRect(gr, l.x, h.y + S(1), l.w, h.h - S(2), S(8), HS.lit(0.08));
             icon(gr, ICON.add, 12, on ? T.accent : T.sub, h.x, h.y, S(20), h.h);
             text(gr, 'Drop here for a new playlist', TYPE.small(), on ? T.text : T.sub, h.x + S(26), h.y, h.w - S(26), h.h);
         } else {
             text(gr, 'Playlists', TYPE.section(), T.text, h.x, h.y, h.w - S(40), h.h);
             this.ahead.paint(gr, this.side, a.x - S(4), h.y, h.h);
             const on = this.hot === PL.ADD;
-            if (on) roundRect(gr, a.x, a.y, a.w, a.h, S(8), this.press === PL.ADD ? HS.side(0.16) : HS.side(0.09));
+            if (on) roundRect(gr, a.x, a.y, a.w, a.h, S(8), this.press === PL.ADD ? HS.lit(0.16) : HS.lit(0.09));
             icon(gr, ICON.add, 14, on ? T.text : T.sub, a.x, a.y, a.w, a.h);
         }
         this.scroll.paint(gr);
@@ -233,7 +233,7 @@ class PlaylistPane extends Component {
         const p = this.lists[i], c = this.cell(i), pad = S(1), on = i === this._cursor();
         const hot = this.drag ? i === this.drag.from : this.drop >= 0 ? i === this.drop : i === this.hot || i === this.context;
         if (i === this.drop) this.side._ring(gr, c.x, c.y + pad, c.w, c.h - 2 * pad, HS.side(on ? 0.16 : 0.09));
-        else if (on || hot) roundRect(gr, c.x, c.y + pad, c.w, c.h - 2 * pad, S(8), on ? HS.side(0.16) : HS.side(0.09));
+        else if (on || hot) roundRect(gr, c.x, c.y + pad, c.w, c.h - 2 * pad, S(8), on ? HS.lit(0.16) : HS.lit(0.09));
         const live = i === this.playing; let left = c.x + S(8), end = c.x + c.w - S(8);
         if (this.covers) { this._paintFace(gr, i, left, c.y + Math.round((c.h - S(28)) / 2)); left = c.x + S(46); }
         else if (live) { icon(gr, ICON.volume, 12, p.dot || T.accent, left - S(1), c.y, S(16), c.h); left += S(20); }
