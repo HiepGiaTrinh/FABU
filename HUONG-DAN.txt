@@ -60,6 +60,7 @@ DÙNG NHANH
 - Stats (cạnh Albums): bài, nghệ sĩ, album nghe nhiều. Số liệu tính từ lúc cài,
   lưu trong hồ sơ foobar (hiep-streaming\plays), không gửi đi đâu.
 - Ctrl+F: tìm bài, playlist đang mở trước rồi tới thư viện. Enter phát, Esc đóng.
+- Đổi nền: Ctrl+1 bìa album, Ctrl+2 ảnh của bạn, Ctrl+3 tắt, Ctrl+B xoay vòng.
 - F11: toàn màn hình. Phím cách: phát / tạm dừng. Ctrl + / Ctrl -: cỡ chữ.
   Đổi phím tắt ở nút ba gạch
   > Keyboard shortcuts: bấm một dòng rồi bấm phím mới. Mũi tên không cần Ctrl.

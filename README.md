@@ -70,7 +70,7 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 - Đổi font: nút ba gạch > *Font*. Chỉ hiện những font đã cài trong Windows và đủ dấu tiếng Việt.
 - Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
 - Chuột phải vào bài hát: thêm vào hàng đợi, tìm bìa khác, xem thông tin.
-- Phím tắt mặc định: phím cách phát / tạm dừng, Ctrl+Phải / Ctrl+Trái chuyển bài, Shift+Phải / Shift+Trái tua 10 giây, Ctrl+Lên / Ctrl+Xuống chỉnh âm lượng, Ctrl+M tắt tiếng, Ctrl + / Ctrl - tăng giảm cỡ chữ (Ctrl+0 về mặc định), F11 toàn màn hình.
+- Phím tắt mặc định: phím cách phát / tạm dừng, Ctrl+Phải / Ctrl+Trái chuyển bài, Shift+Phải / Shift+Trái tua 10 giây, Ctrl+Lên / Ctrl+Xuống chỉnh âm lượng, Ctrl+M tắt tiếng, Ctrl + / Ctrl - tăng giảm cỡ chữ (Ctrl+0 về mặc định), F11 toàn màn hình. Đổi hình nền: Ctrl+1 bìa album, Ctrl+2 ảnh của bạn, Ctrl+3 tắt, Ctrl+B xoay vòng.
 - Đổi phím theo ý mình: nút ba gạch > *Keyboard shortcuts*, bấm vào một dòng rồi bấm phím mới. Phím mũi tên dùng được mà không cần giữ Ctrl. Dòng *Skip length* chỉnh số giây tua mỗi lần (1 đến 600): bấm − / +, hoặc bấm vào dòng đó để gõ số.
 - Hẹn giờ tắt nhạc: nút ba gạch > *Sleep timer*, chọn 15 đến 90 phút hoặc hết bài đang phát. Khi đang hẹn, thanh phát có hình trăng: rê chuột để xem còn bao lâu, bấm để đổi.
 - Bấm vào ảnh bìa lớn: xem ảnh to. Bìa có nhiều mặt thì cuộn chuột trên bìa hoặc bấm chấm trắng bên dưới để đổi mặt.

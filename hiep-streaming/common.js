@@ -1022,7 +1022,7 @@ HS.bg = {
         const was = this.opt, n = Object.assign({}, was, o); if (['m', 'd', 'b', 'f'].every(k => n[k] === was[k])) return; this.opt = n; window.SetProperty(HS.BGPROP, JSON.stringify(n));
         if (n.m === 'off') { this.job++; clearTimeout(this.wait); HS.stopAnim('bg'); this.cur = this.old = this.src = this.grid = this.dust = null; this.px = ''; }
         else if (n.m !== was.m || (n.m === 'file' && n.f !== was.f)) {
-            this.grid = null; this.px = ''; if (n.m === 'file') this.load(true); else if (!HS.now.handle) this.take(this.last() || this.plain(HS.wash || T.wash), true); else if (!HS.tintShared) HS.loadNow();
+            clearTimeout(this.wait); this.grid = null; this.px = ''; if (n.m === 'file') this.load(true); else if (!HS.now.handle) this.take(this.last() || this.plain(HS.wash || T.wash), true); else if (!HS.tintShared) HS.loadNow();
         } else { this.level(); this.next(true, 0); }
         this.settle(); window.Repaint();
     },
@@ -1112,6 +1112,12 @@ HS.bg = {
     fade(gr, x, y, w, h, up) {
         if (!this.cur) return false; const n = Math.max(1, Math.min(8, Math.floor(h))); for (let i = 0; i < n; i++) { const a = Math.round(h * i / n), b = Math.round(h * (i + 1) / n), v = (i + 0.5) / n; this.put(gr, x, y + a, w, b - a, Math.round(255 * (up ? 1 - v : v))); } return true;
     },
+    /** Phim tat: cover, file, off, hoac next (xoay vong; chua co anh rieng thi bo qua no). */
+    key(m) {
+        const has = !!this.opt.f, l = has ? ['cover', 'file', 'off'] : ['cover', 'off']; if (m === 'next') m = l[(l.indexOf(this.mode) + 1) % l.length];
+        if (m === 'file' && !has) { HS.say('No picture yet. Choose one in the main menu, under Background.'); return; }
+        this.send({ m }); HS.say('Background: ' + (m === 'cover' ? 'album cover' : m === 'file' ? 'my picture' : 'off'));
+    },
     /** Bo anh rieng: dang dung thi tat nen. Hai ban chep trong backgrounds vao thung rac, anh goc cua nguoi dung khong bi dung toi. */
     drop() {
         const f = this.opt.f; if (!f) return; this.send(this.mode === 'file' ? { m: 'off', f: '' } : { f: '' }); HS.say('Background picture deleted. Your original file is untouched.');
@@ -1122,8 +1128,8 @@ HS.bg = {
     items() {
         const o = this.opt, n = BGD.dims.length, pc = d => Math.round(100 * (n - d) / n) + '%', pick = !!HS.look && !!HS.look.pickBack;
         return [
-            { t: 'Off', on: o.m === 'off', f: () => this.send({ m: 'off' }) }, { t: 'Playing album cover', on: o.m === 'cover', f: () => this.send({ m: 'cover' }) },
-            o.f ? { t: 'My picture', on: o.m === 'file', f: () => this.send({ m: 'file' }) } : null, pick ? { t: o.f ? 'Choose another picture…' : 'Choose a picture…', f: () => HS.look.pickBack() } : null, o.f ? { t: 'Delete my picture', danger: true, f: () => this.drop() } : null,
+            { t: 'Off', on: o.m === 'off', hint: HS.keys.label('bgoff'), f: () => this.send({ m: 'off' }) }, { t: 'Playing album cover', on: o.m === 'cover', hint: HS.keys.label('bgcover'), f: () => this.send({ m: 'cover' }) },
+            o.f ? { t: 'My picture', on: o.m === 'file', hint: HS.keys.label('bgfile'), f: () => this.send({ m: 'file' }) } : null, pick ? { t: o.f ? 'Choose another picture…' : 'Choose a picture…', f: () => HS.look.pickBack() } : null, o.f ? { t: 'Delete my picture', danger: true, f: () => this.drop() } : null,
             o.m === 'off' ? null : { t: 'Brightness', step: { v: pc(o.d), wide: ['100%'], less: o.d < n - 1 && (() => this.send({ d: o.d + 1 })), more: o.d > 0 && (() => this.send({ d: o.d - 1 })) } },
             o.m === 'file' ? { t: 'Blur the picture', sw: o.b, f: () => this.send({ b: !this.opt.b }) } : null
         ].filter(Boolean);
@@ -1264,7 +1270,8 @@ HS.fullScreen = function () { try { if (fb.Window) fb.Window.Fullscreen = !fb.Wi
 HS.keys = {
     CTRL: 256, SHIFT: 512, PROP: 'HS.Phim tat', wait: '', msg: '', held: 0, own: {}, skip: 10,      // skip: moi lan bam tua bao nhieu giay, 1 den 600
     ACTS: [['play', 'Play or pause', 0x20], ['next', 'Next track', 0x127], ['prev', 'Previous track', 0x125], ['fwd', 'Skip ahead 10 s', 0x227, true], ['back', 'Skip back 10 s', 0x225, true], ['up', 'Volume up', 0x126, true], ['down', 'Volume down', 0x128, true], ['mute', 'Mute', 0x14D],
-        ['shuffle', 'Shuffle', 0], ['repeat', 'Repeat', 0], ['find', 'Find a track', 0x146], ['fav', 'Add to Favorites', 0], ['queue', 'Show the queue', 0], ['full', 'Full screen', 0x7A], ['bigger', 'Larger text', 0x1BB], ['smaller', 'Smaller text', 0x1BD], ['normal', 'Default text size', 0x130]],
+        ['shuffle', 'Shuffle', 0], ['repeat', 'Repeat', 0], ['find', 'Find a track', 0x146], ['fav', 'Add to Favorites', 0], ['queue', 'Show the queue', 0], ['full', 'Full screen', 0x7A], ['bigger', 'Larger text', 0x1BB], ['smaller', 'Smaller text', 0x1BD], ['normal', 'Default text size', 0x130],
+        ['bgnext', 'Next background', 0x142], ['bgcover', 'Background: album cover', 0x131], ['bgfile', 'Background: my picture', 0x132], ['bgoff', 'Background: off', 0x133]],
     NAMES: { 0x13: 'Pause', 0x20: 'Space', 0x21: 'Page Up', 0x22: 'Page Down', 0x23: 'End', 0x24: 'Home', 0x25: 'Left', 0x26: 'Up', 0x27: 'Right', 0x28: 'Down', 0x2D: 'Insert', 0xBA: ';', 0xBB: '+', 0xBC: ',', 0xBD: '-', 0xBE: '.', 0xBF: '/', 0xC0: '`', 0xDB: '[', 0xDC: '\\', 0xDD: ']', 0xDE: '\'' },
     /** Ten viec, dung voi so giay tua dang chon. */
     title(a) { return a[1].replace('10 s', this.skip + ' s'); },
@@ -1334,7 +1341,7 @@ HS.keys = {
         if (!a || (HS.menuBox && HS.menuBox.open) || utils.IsKeyPressed(0x12)) return false; if (f && f.typing && !(vk >= 0x70 && vk <= 0x87) && !(a[0] === 'find' && k & this.CTRL)) return false; if (vk === 0x20 && k === vk && f && f.ahead && f.ahead.text) return false;
         if (vk >= 0x25 && vk <= 0x28 && k === vk && f && f.h1) return false;      // cua so tim loi, tim bia dang mo: mui ten chon ket qua o do
         if (!a[3]) { if (this.held && this.heldKey === vk) return true; this.hold(vk); }
-        if (a[0] === 'play') fb.PlayOrPause(); else if (a[0] === 'find') HS.startFind(); else if (a[0] === 'full') HS.fullScreen(); else if (a[0] === 'bigger' || a[0] === 'smaller' || a[0] === 'normal') HS.stepZoom(a[0] === 'bigger' ? 1 : a[0] === 'smaller' ? -1 : 0); else if (a[0] === 'queue') { HS.host.emit('queueview'); window.NotifyOthers('hs_queue', ''); } else { HS.host.emit('act', a[0]); window.NotifyOthers('hs_act', a[0]); }
+        if (a[0] === 'play') fb.PlayOrPause(); else if (a[0] === 'find') HS.startFind(); else if (a[0].slice(0, 2) === 'bg') HS.bg.key(a[0].slice(2)); else if (a[0] === 'full') HS.fullScreen(); else if (a[0] === 'bigger' || a[0] === 'smaller' || a[0] === 'normal') HS.stepZoom(a[0] === 'bigger' ? 1 : a[0] === 'smaller' ? -1 : 0); else if (a[0] === 'queue') { HS.host.emit('queueview'); window.NotifyOthers('hs_queue', ''); } else { HS.host.emit('act', a[0]); window.NotifyOthers('hs_act', a[0]); }
         return true;
     }
 };
