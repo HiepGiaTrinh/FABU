@@ -126,7 +126,7 @@ class LyricsFinder extends Component {
     wake() { clearInterval(this.blinkT); this.blink = true; this.blinkT = setInterval(() => { this.blink = !this.blink; const f = this.field; if (this.w > 0) window.RepaintRect(f.x, f.y, f.w, f.h); }, LFD.BLINK); this.repaint(); }
     type() { this.typing = true; this.wake(); }
     blur() { clearInterval(this.blinkT); this.blinkT = 0; this.typing = this.blink = false; this.anchor = this.caret; }
-    focus(on) { if (typeof window.SetShortcutFilter === 'function') window.SetShortcutFilter(on, true); if (!on && this.typing) { this.blur(); this.repaint(); } }
+    focus(on) { HS.keys.soft(on); if (!on && this.typing) { this.blur(); this.repaint(); } }
     caretTo(i, keep) { this.caret = Math.max(0, Math.min(this.q.length, i)); if (!keep) this.anchor = this.caret; this.fit(); this.wake(); }
     put(a, b, s) { this.q = (this.q.slice(0, a) + s + this.q.slice(b)).slice(0, 200); this.caretTo(a + s.length); clearTimeout(this.waitT); this.waitT = setTimeout(() => { if (this.q.trim() !== this.asked) this.search(); }, LFD.WAIT); }
     indexAt(x) { const d = x - this.field.x - S(44); let i = this.first; while (i < this.q.length && (this.wide(this.first, i) + this.wide(this.first, i + 1)) / 2 < d) i++; return i; }

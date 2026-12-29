@@ -248,7 +248,7 @@ function FI(px) {
 const TYPE = {
     hero: () => F(42, 'show'), heroMid: () => F(30, 'show'), heroSmall: () => F(22, 'show'), title: () => F(22, 'bold'), section: () => F(16, 'bold'),
     artist: () => F(15, 'medium'), name: () => F(14.5, 'medium'), body: () => F(14, 'book'), bodyBold: () => F(14, 'bold'), side: () => F(13, 'book'), head: () => F(13, 'bold'),
-    meta: () => F(14, 'data'), small: () => F(12.5, 'data'), smallBold: () => F(12.5, 'strong'), badge: () => F(11, 'strong')
+    meta: () => F(14, 'data'), small: () => F(12.5, 'data'), smallBold: () => F(12.5, 'strong'), badge: () => F(11, 'strong'), spec: () => F(13, 'bold'), specSub: () => F(12, 'book')
 };
 
 const ICON = {
@@ -628,13 +628,13 @@ HS.copyText = function (s) {
 // ---------- Trang thai chung ----------
 /** Bai dang phat. img: bia da thu nho theo HS.artKeep (hoac null). */
 HS.now = { handle: null, title: '', artist: '', album: '', tech: '', img: null };
-/** Dieu huong: view = 'playlist' | 'albums' | 'album' | 'folder' (folder = duong dan tuong doi trong thu vien, phan cach '\\') ; album = {key,name,artist,items} ; query = chuoi tim kiem. */
+/** Dieu huong: view = 'playlist' | 'albums' | 'album' | 'folder' (folder = duong dan tuong doi trong thu vien, phan cach '\\') ; album = {key,name,artist,items} ; query = chuoi tim kiem ; near = tim bang phim tat: playlist dang mo truoc, roi moi toi thu vien. */
 HS.nav = { view: 'playlist', album: null, query: '', folder: '' };
 HS.go = function (view, extra) {
     HS.nav = Object.assign({}, HS.nav, { view }, extra || {}); if (view !== 'album' || (extra && 'album' in extra && !extra.via)) HS.nav.via = null;       // via: nghe si vua xem truoc khi mo album
     HS.host.emit('nav');
     // Thanh ben va noi dung nam o hai panel rieng: chi gui du lieu don gian.
-    window.NotifyOthers('hs_nav', JSON.stringify({ view: HS.nav.view, query: HS.nav.query, folder: HS.nav.folder }));
+    window.NotifyOthers('hs_nav', JSON.stringify({ view: HS.nav.view, query: HS.nav.query, folder: HS.nav.folder, near: !!HS.nav.near }));
 };
 /** 1 track, 1,024 tracks */
 HS.tracks = function (n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ',') + (n === 1 ? ' track' : ' tracks'); };
@@ -661,6 +661,9 @@ function on_notify_data(name, info) {
     if (name === 'hs_fps') { HS.setFps(info === 'auto' ? info : +info || 90); return; }
     if (name === 'hs_toast') { HS.host.emit('toast', { text: String(info) }); return; }
     if (name === 'hs_find') { HS.host.emit('findkey', +info); return; }
+    if (name === 'hs_findbox') { if (HS.findHere) HS.findHere(true); return; }
+    if (name === 'hs_typekey' || name === 'hs_typechar' || name === 'hs_typeend') { if (HS.findHere) HS.host.emit(name.slice(3), +info); return; }
+    if (name === 'hs_typeoff') { HS.relay.off(); return; }
     if (name === 'hs_prev') { HS.host.emit('prev'); return; }
     if (name === 'hs_autoq') { HS.autoQ = !!info; HS.host.emit('queue'); return; }
     if (name === 'hs_fav') { if (HS.fav) { HS.fav.id = info; HS.fav.at = -2; HS.fav.set = null; window.Repaint(); } return; }
@@ -1256,7 +1259,7 @@ HS.fullScreen = function () { try { if (fb.Window) fb.Window.Fullscreen = !fb.Wi
 HS.keys = {
     CTRL: 256, SHIFT: 512, PROP: 'HS.Phim tat', wait: '', msg: '', held: 0, own: {}, skip: 10,      // skip: moi lan bam tua bao nhieu giay, 1 den 600
     ACTS: [['play', 'Play or pause', 0x20], ['next', 'Next track', 0x127], ['prev', 'Previous track', 0x125], ['fwd', 'Skip ahead 10 s', 0x227, true], ['back', 'Skip back 10 s', 0x225, true], ['up', 'Volume up', 0x126, true], ['down', 'Volume down', 0x128, true], ['mute', 'Mute', 0x14D],
-        ['shuffle', 'Shuffle', 0], ['repeat', 'Repeat', 0], ['fav', 'Add to Favorites', 0], ['queue', 'Show the queue', 0], ['full', 'Full screen', 0x7A], ['bigger', 'Larger text', 0x1BB], ['smaller', 'Smaller text', 0x1BD], ['normal', 'Default text size', 0x130]],
+        ['shuffle', 'Shuffle', 0], ['repeat', 'Repeat', 0], ['find', 'Find a track', 0x146], ['fav', 'Add to Favorites', 0], ['queue', 'Show the queue', 0], ['full', 'Full screen', 0x7A], ['bigger', 'Larger text', 0x1BB], ['smaller', 'Smaller text', 0x1BD], ['normal', 'Default text size', 0x130]],
     NAMES: { 0x13: 'Pause', 0x20: 'Space', 0x21: 'Page Up', 0x22: 'Page Down', 0x23: 'End', 0x24: 'Home', 0x25: 'Left', 0x26: 'Up', 0x27: 'Right', 0x28: 'Down', 0x2D: 'Insert', 0xBA: ';', 0xBB: '+', 0xBC: ',', 0xBD: '-', 0xBE: '.', 0xBF: '/', 0xC0: '`', 0xDB: '[', 0xDC: '\\', 0xDD: ']', 0xDE: '\'' },
     /** Ten viec, dung voi so giay tua dang chon. */
     title(a) { return a[1].replace('10 s', this.skip + ' s'); },
@@ -1285,7 +1288,25 @@ HS.keys = {
     },
     reset() { this.own = {}; this.skip = 10; this.msg = 'Back to the default keys'; this.stop(); this.save(); },
     // ---------- Doi phim ----------
-    filter(on) { try { if (window.SetShortcutFilter) window.SetShortcutFilter(on, !on); } catch (e) { } },
+    filter(on) { this.apply(on, !on && this.softOn, !on); },
+    apply(full, on, typing) { try { if (window.SetShortcutFilter) window.SetShortcutFilter(full || on, !!typing); } catch (e) { } },
+    /** Dang go chu: phim chu khong chay phim tat cua foobar2000. */
+    soft(on) { this.softOn = !!on; if (!this.lock && !this.wait) this.apply(false, this.softOn, true); },
+    softOn: false, lock: 0,
+    /** Phim Ctrl mac dinh cua foobar2000: trong luc giu Ctrl thi ta nhan phim truoc, nen chay ho cac lenh nay. */
+    CORE: { 0x14E: 'File/New playlist', 0x14F: 'File/Open...', 0x150: 'File/Preferences', 0x153: 'File/Save playlist...', 0x155: 'File/Add location...', 0x157: 'File/Remove playlist' },
+    /**
+     * foobar2000 nhan phim tat cua no truoc moi khung, nen Ctrl+F se mo cua so tim goc. Vua nhan Ctrl la gianh phim, tha Ctrl la tra lai.
+     * Tra ve true neu phim la lenh goc da chay ho. Phim la: tra lai ngay de lan bam ke tiep toi foobar2000.
+     */
+    guard(vk) {
+        if (vk === 0x11) { if (!this.lock && !this.wait && this.of('find') & this.CTRL) { this.lock = setInterval(() => { if (!utils.IsKeyPressed(0x11)) this.free(); }, 40); this.apply(true); } return false; }
+        if (!this.lock || vk === 0x10) return false; const k = this.code(vk); if (vk === 0x12) { this.free(); return false; }
+        if (this.ACTS.some(a => this.of(a[0]) === k) || !(k & this.CTRL)) return false;
+        if (this.CORE[k]) { this.free(); try { fb.RunMainMenuCommand(this.CORE[k]); } catch (e) { console.log('HS keys: ' + e); } return true; }
+        if ([0x41, 0x43, 0x56, 0x58, 0x59, 0x5A].indexOf(vk) < 0 && this.name(k)) this.free(); return false;
+    },
+    free() { if (!this.lock) return; clearInterval(this.lock); this.lock = 0; this.apply(!!this.wait, this.softOn, !this.wait); },
     grab(id) { this.wait = this.wait === id ? '' : id; this.msg = ''; this.filter(!!this.wait); },
     stop() { if (this.wait) { this.wait = ''; this.filter(false); } },
     /** Phim vua bam khi dang cho. Chi bam Ctrl / Shift / Alt thi cho tiep. */
@@ -1305,14 +1326,30 @@ HS.keys = {
     /** Tra ve true neu phim nay la phim tat. Nhuong khi dang go chu (tru F1-F24), dang go tim nhanh ten co dau cach, hoac dang mo menu. */
     press(vk, f) {
         const k = this.code(vk), hit = c => this.ACTS.find(q => this.of(q[0]) === c), a = hit(k) || (k === 0x3BB ? hit(0x1BB) : undefined);      // Ctrl+Shift+= cung la Ctrl +
-        if (!a || (HS.menuBox && HS.menuBox.open) || utils.IsKeyPressed(0x12)) return false; if (f && f.typing && !(vk >= 0x70 && vk <= 0x87)) return false; if (vk === 0x20 && k === vk && f && f.ahead && f.ahead.text) return false;
+        if (!a || (HS.menuBox && HS.menuBox.open) || utils.IsKeyPressed(0x12)) return false; if (f && f.typing && !(vk >= 0x70 && vk <= 0x87) && !(a[0] === 'find' && k & this.CTRL)) return false; if (vk === 0x20 && k === vk && f && f.ahead && f.ahead.text) return false;
         if (vk >= 0x25 && vk <= 0x28 && k === vk && f && f.h1) return false;      // cua so tim loi, tim bia dang mo: mui ten chon ket qua o do
         if (!a[3]) { if (this.held && this.heldKey === vk) return true; this.hold(vk); }
-        if (a[0] === 'play') fb.PlayOrPause(); else if (a[0] === 'full') HS.fullScreen(); else if (a[0] === 'bigger' || a[0] === 'smaller' || a[0] === 'normal') HS.stepZoom(a[0] === 'bigger' ? 1 : a[0] === 'smaller' ? -1 : 0); else if (a[0] === 'queue') { HS.host.emit('queueview'); window.NotifyOthers('hs_queue', ''); } else { HS.host.emit('act', a[0]); window.NotifyOthers('hs_act', a[0]); }
+        if (a[0] === 'play') fb.PlayOrPause(); else if (a[0] === 'find') HS.startFind(); else if (a[0] === 'full') HS.fullScreen(); else if (a[0] === 'bigger' || a[0] === 'smaller' || a[0] === 'normal') HS.stepZoom(a[0] === 'bigger' ? 1 : a[0] === 'smaller' ? -1 : 0); else if (a[0] === 'queue') { HS.host.emit('queueview'); window.NotifyOthers('hs_queue', ''); } else { HS.host.emit('act', a[0]); window.NotifyOthers('hs_act', a[0]); }
         return true;
     }
 };
 HS.keys.use(window.GetProperty(HS.keys.PROP, '{}'));
+/**
+ * Tim bai: dua con tro vao o tim cua cot trai. Script khong chuyen duoc ban phim sang khung khac, nen khung dang giu ban phim
+ * nhan phim roi chuyen tiep (relay) cho toi khi o tim dong hoac nguoi dung bam cho khac. HS.findHere: ham mo o tim, chi cot trai co.
+ */
+HS.findHere = null;
+HS.relay = {
+    typing: true, prev: null,
+    keyDown(vk) { window.NotifyOthers('hs_typekey', vk); },
+    char(code) { window.NotifyOthers('hs_typechar', code); },
+    focus(on) { HS.keys.soft(on); if (!on) window.NotifyOthers('hs_typeend', ''); },
+    off() { const H = HS.host; if (H.focused === this) setFocusTo(this.prev && this.prev.w > 0 ? this.prev : H.items[0]); this.prev = null; }
+};
+HS.startFind = function () {
+    if (HS.findHere) { HS.findHere(false); return; }
+    const H = HS.host; if (H.focused !== HS.relay) { HS.relay.prev = H.focused; setFocusTo(HS.relay); } window.NotifyOthers('hs_findbox', '');
+};
 
 /**
  * Hen gio tat nhac. at: luc tat (Date.now), 0 la khong hen; pick: so phut da chon. "After this track" dung thang co san cua foobar2000 (fb.StopAfterCurrent).
@@ -1349,7 +1386,7 @@ function on_key_down(vk) {
     if (HS.menuAway) { window.NotifyOthers('hs_menukey', vk); return; }     // menu ve o khung khac
     const f = HS.host.focused;
     if ((vk === 0x5A || vk === 0x59) && HS.undoStep && !(f && f.typing) && utils.IsKeyPressed(0x11)) { HS.undoStep(vk === 0x59 || utils.IsKeyPressed(0x10)); return; }
-    if (HS.keys.press(vk, f)) return;
+    if (HS.keys.guard(vk) || HS.keys.press(vk, f)) return;
     if (vk === 0x1B && !HS.menuHost && !(f && f.typing)) window.NotifyOthers('hs_view', null);      // dong anh bia dang xem o khung giua
     if (HS.host.focused) HS.host.focused.keyDown(vk); }
 function on_char(code) { if (HS.host.focused) HS.host.focused.char(code); }

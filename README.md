@@ -62,7 +62,7 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 - **Stats**: bài, nghệ sĩ, album nghe nhiều. Tính từ lúc cài, chỉ lưu trên máy.
 - **Tìm bìa** thiếu hoặc sai, có thể ghi vào file nhạc làm Front cover (luôn hỏi trước, bỏ qua WAV).
 - **Visualizer** 20 Hz đến 20 kHz có thang dB, tự giảm khung hình khi GPU bận.
-- **Tìm kiếm** cả playlist lẫn thư viện, kéo kết quả vào đúng chỗ. Ctrl+Z để hoàn tác.
+- **Tìm kiếm** cả playlist lẫn thư viện, kéo kết quả vào đúng chỗ. Ctrl+Z để hoàn tác. **Ctrl+F** ở bất kỳ khung nào: tìm trong playlist đang mở trước, không có thì ra kết quả cả thư viện; Enter phát, Esc đóng.
 
 ## Dùng nhanh
 

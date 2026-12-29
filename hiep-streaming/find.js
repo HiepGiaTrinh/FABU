@@ -2,6 +2,7 @@
 /**
  * Khung ket qua tim kiem: mot cot nam trong the, sat mep trai; danh sach bai lui sang phai nen van thay tron ven va keo ket qua vao dung cho duoc.
  * Ba phan: album khop ten, bai trong playlist dang mo, bai o noi khac (thu vien va cac playlist con lai).
+ * Mo bang phim tat (HS.nav.near): bai trong playlist dang mo len dau, bai khop nhat duoc chon san va playlist cuon toi do; khong co thi con lai ket qua cua thu vien.
  */
 const FD = HS.sized({ ALBUMS: 3, CHUNK: 2000, KEEP: 60000, id: fb.TitleFormat('%path%|%subsong%') }, () => ({ MIN: S(640) }));
 class FindPop extends Component {
@@ -10,6 +11,7 @@ class FindPop extends Component {
         super(); this.host = host; this.place = place; this.on = false; this.query = ''; this.words = []; this.scroll = new Scroller(this);
         this.rows = []; this.listH = 0; this.hot = null; this.press = null; this.held = null; this.sel = new Set(); this.anchor = -1; this.cur = -1; this.btn = null;
         this.pool = null; this.dirty = false; this.ticket = 0; this.timer = 0; this.dropT = 0; this.peekT = 0; this.stale = false; this.covers = null;
+        this.near = this.auto = false; this.mine = 0; this.showT = 0; this.shown = '';      // auto: chua ai doi dong dang chon
     }
     rescale(f) { super.rescale(f); this.stack(); if (this.covers) this.covers.resize(S(40), S(5)); }
     /** Khung hep qua thi khong tach doi duoc: loc ngay trong danh sach nhu cu. */
@@ -19,11 +21,11 @@ class FindPop extends Component {
     get top() { return S(74); }
     /** Doi tu khoa; rong thi dong. */
     set(q) {
-        q = FindPop.fits() ? String(q || '').trim() : ''; if (q === this.query) return; this.query = q; this.words = ctWords(q); const on = this.words.length > 0;
+        q = FindPop.fits() ? String(q || '').trim() : ''; const near = !!q && !!HS.nav.near; if (q === this.query && near === this.near) return; this.query = q; this.near = this.auto = near; this.shown = ''; this.words = ctWords(q); const on = this.words.length > 0;
         if (on !== this.on) { this.on = on; if (on) clearTimeout(this.dropT); else this.shut(); this.place(); window.Repaint(); }
         if (on) { this.sel.clear(); this.anchor = this.cur = -1; this.fill(); this.scroll.to(0, true); }
     }
-    shut() { this.rows = []; this.sel.clear(); this.hot = this.press = this.held = null; clearTimeout(this.timer); this.timer = 0; clearTimeout(this.peekT); HS.tip(''); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); if (this.covers) { this.covers.clear(); this.covers = null; } this.dropT = setTimeout(() => this.forget(), FD.KEEP); }
+    shut() { this.rows = []; this.sel.clear(); this.hot = this.press = this.held = null; clearTimeout(this.timer); this.timer = 0; clearTimeout(this.peekT); clearTimeout(this.showT); HS.tip(''); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); if (this.covers) { this.covers.clear(); this.covers = null; } this.dropT = setTimeout(() => this.forget(), FD.KEEP); }
     /** Bo danh muc de do ton bo nho; lan tim sau dung lai. */
     forget() { this.ticket++; this.pool = null; }
     /** Thu vien hay playlist vua doi: dung danh muc moi o lan lap lai ke tiep. */
@@ -61,13 +63,21 @@ class FindPop extends Component {
             if (!ctMatch(P.hay[i], W)) continue; if (!mine.has(P.id[i])) away.push({ sec: 'lib', get h() { return this.own || (this.own = P.list[P.at[i]]); }, id: P.id[i], i: -1, t: P.t[i], a: P.a[i], al: P.al[i], len: P.len[i], k: this.rank(P.hay[i]) });
             if (P.al[i] && ctMatch(ctFold(P.al[i] + '\n' + P.a[i]), W)) { const k = P.al[i] + '\0' + P.f[i], e = albums.get(k); if (e) e.n++; else albums.set(k, { sec: 'al', h: P.list[P.at[i]], id: k, i: -1, t: P.al[i], a: P.a[i], al: '', len: '', n: 1, k: ctMatch(ctFold(P.al[i]), W) ? 0 : 1 }); }
         }
-        const by = (x, y) => x.k - y.k; here.sort(by); away.sort(by); this.pl = pl; this.count = here.length + away.length;
+        const by = (x, y) => x.k - y.k; here.sort(by); away.sort(by); this.pl = pl; this.count = here.length + away.length; this.mine = here.length;
         const out = [], head = (s, n) => out.push({ sec: 'head', t: s, n }), tops = Array.from(albums.values()).filter(a => a.n > 1).sort((x, y) => x.k - y.k || y.n - x.n).slice(0, FD.ALBUMS);
-        if (tops.length) { head('Albums', ''); tops.forEach(a => out.push(a)); } if (here.length) { head('In “' + plman.GetPlaylistName(pl) + '”', ctNum(here.length)); here.forEach(r => out.push(r)); }
+        const putHere = () => { if (here.length) { head('In “' + plman.GetPlaylistName(pl) + '”', ctNum(here.length)); here.forEach(r => out.push(r)); } };
+        if (this.near) putHere(); if (tops.length) { head('Albums', ''); tops.forEach(a => out.push(a)); } if (!this.near) putHere();
         if (away.length) { head('Library and other playlists', ctNum(away.length)); away.forEach(r => out.push(r)); }
         this.rows = out; this.stack();
-        this.sel.clear(); out.forEach((r, i) => { if (kept.has(r.sec + r.id)) this.sel.add(i); }); if (this.cur >= out.length) this.cur = -1; if (this.anchor >= out.length) this.anchor = -1; this.hot = null; this.frame(); this.repaint();
+        this.sel.clear(); out.forEach((r, i) => { if (kept.has(r.sec + r.id)) this.sel.add(i); }); if (this.cur >= out.length) this.cur = -1; if (this.anchor >= out.length) this.anchor = -1; this.hot = null;
+        if (this.near && this.auto) { this.cur = out.findIndex(r => r.sec === 'pl' || (!here.length && r.sec === 'lib')); this.show(); } this.frame(); this.repaint();
     }
+    /** Cuon playlist dang mo toi dong dang chon, nhu cua so tim. */
+    show() {
+        const r = this.rows[this.cur]; if (!this.near || !r || r.sec !== 'pl' || r.id === this.shown) return; this.shown = r.id; clearTimeout(this.showT);
+        this.showT = setTimeout(() => { if (this.on && this.host.cur === this.host.playlist && this.valid(r)) this.goTo(r); }, 60);
+    }
+    goTo(r) { const L = this.host.playlist; L.flush(); L.select([r.i], false); L.anchor = r.i; L.setFocusItem(r.i); L.ensure(L.rowOf(r.i)); }
     stack() { let y = 0; this.rows.forEach(r => { r.y = y; r.hh = r.sec === 'head' ? S(40) : S(54); y += r.hh; }); this.listH = y; }
     soon(ms) { if (!this.on) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.fill(), ms || 120); }
 
@@ -76,7 +86,7 @@ class FindPop extends Component {
         if (!this.on) return; const c = this.card, p = S(20), t = this.top, bg = this.bg = mix(T.raised, T.wash, 0.22), dim = ctDim(bg), off = this.scroll.offset, y0 = c.y + t; if (!this.covers) this.covers = new CoverCache(S(40), S(5), 80, () => { if (this.on) this.repaint(); });
         HS.bg.put(gr, this.x, this.y, this.w, this.h); gr.FillSolidRect(this.x, this.y, this.w, this.h, HS.bg.on ? withAlpha(bg, 120) : bg);
         text(gr, 'Results for “' + this.query + '”', TYPE.section(), T.text, c.x + p, c.y + S(16), c.w - 2 * p - S(36), S(24)); const D = !!this.pool;
-        text(gr, this.sel.size > 1 ? this.sel.size + ' selected, drag them into the playlist' : !D ? 'Searching…' : this.count ? 'Drag a track to where you want it' : '', TYPE.small(), dim, c.x + p, c.y + S(42), c.w - 2 * p - S(36), S(20));
+        text(gr, this.sel.size > 1 ? this.sel.size + ' selected, drag them into the playlist' : !D ? 'Searching…' : this.near && this.count && !this.mine && this.pl >= 0 && this.pl < plman.PlaylistCount ? 'Not in “' + plman.GetPlaylistName(this.pl) + '”, here is the rest of your library' : this.near && this.count ? 'Enter plays, Up and Down move' : this.count ? 'Drag a track to where you want it' : '', TYPE.small(), dim, c.x + p, c.y + S(42), c.w - 2 * p - S(36), S(20));
         const b = this.btn = { x: c.x + c.w - S(46), y: c.y + S(14), w: S(32), h: S(32) }, hx = this.hot && this.hot.z === 'x'; if (hx) circle(gr, b.x, b.y, b.w, RGBA(255, 255, 255, 30)); icon(gr, ICON.clear, 12, hx ? T.text : dim, b.x, b.y, b.w, b.h);
         if (!this.rows.length) { if (D) { text(gr, 'Nothing found', TYPE.bodyBold(), T.text, c.x + p, y0 + S(28), c.w - 2 * p, S(24), DT.C); text(gr, 'Try fewer words. Accents are optional.', TYPE.small(), dim, c.x + p, y0 + S(54), c.w - 2 * p, S(20), DT.C); } return; }
         gr.PushClip(c.x, y0, c.w, c.h - t); for (let i = this.first(off); i < this.rows.length; i++) { const r = this.rows[i], y = y0 + r.y - off; if (y >= c.y + c.h) break; this.paintRow(gr, r, i, y); } gr.PopClip();
@@ -123,12 +133,12 @@ class FindPop extends Component {
     pick(i, mask) {
         if (mask & 4 && this.anchor >= 0) { if (!(mask & 8)) this.sel.clear(); for (let k = Math.min(i, this.anchor); k <= Math.max(i, this.anchor); k++) if (this.rows[k].sec !== 'head') this.sel.add(k); }
         else if (mask & 8) { if (this.sel.has(i)) this.sel.delete(i); else this.sel.add(i); this.anchor = i; } else { this.sel.clear(); this.sel.add(i); this.anchor = i; }
-        this.cur = i; this.repaint();
+        this.cur = i; this.auto = false; this.repaint();
     }
     /** Bam mot bai: xem thong tin o cot phai; bai cua playlist dang mo thi cuon playlist toi do. Bam album thi mo album. */
     reveal(r) {
         if (r.sec === 'al') { HS.go('album', { album: ctAlbumOf(r.h, this.host.playlist.d.list || fb.CreateHandleList()) }); return; }
-        if (r.sec === 'pl' && this.host.cur === this.host.playlist && this.valid(r)) { const L = this.host.playlist; L.flush(); L.select([r.i], false); L.anchor = r.i; L.setFocusItem(r.i); L.ensure(L.rowOf(r.i)); }
+        if (r.sec === 'pl' && this.host.cur === this.host.playlist && this.valid(r)) this.goTo(r);
         clearTimeout(this.peekT); this.peekT = setTimeout(() => HS.peek(r.h), 200);
     }
     valid(r) { const l = plman.ActivePlaylist === this.pl ? plman.GetPlaylistItems(this.pl) : null; return !!l && r.i < l.Count && l[r.i].Compare(r.h); }
@@ -158,7 +168,7 @@ class FindPop extends Component {
     // ---------- Ban phim: mui ten tu o tim chay vao day ----------
     keyDown(vk) {
         if (!this.on) return; if (vk === 0x1B) { this.close(); return; } if (vk === 0x0D) { if (this.cur >= 0) this.play(this.cur); return; }
-        const d = vk === 0x28 ? 1 : vk === 0x26 ? -1 : 0; if (!d) return; let i = this.cur + d; while (this.rows[i] && this.rows[i].sec === 'head') i += d; const r = this.rows[i]; if (!r) return; this.pick(i, 0);
+        const d = vk === 0x28 ? 1 : vk === 0x26 ? -1 : 0; if (!d) return; let i = this.cur + d; while (this.rows[i] && this.rows[i].sec === 'head') i += d; const r = this.rows[i]; if (!r) return; this.pick(i, 0); this.show();
         const v = this.scroll.target, view = this.scroll.view; if (r.y < v) this.scroll.to(i < 2 ? 0 : r.y); else if (r.y + r.hh > v + view - S(6)) this.scroll.to(r.y + r.hh - view + S(12));
     }
     event(name, a) {

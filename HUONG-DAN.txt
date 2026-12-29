@@ -59,6 +59,7 @@ DÙNG NHANH
 - Chuột phải vào bài hát: Add to queue, Play next from here, tìm bìa khác.
 - Stats (cạnh Albums): bài, nghệ sĩ, album nghe nhiều. Số liệu tính từ lúc cài,
   lưu trong hồ sơ foobar (hiep-streaming\plays), không gửi đi đâu.
+- Ctrl+F: tìm bài, playlist đang mở trước rồi tới thư viện. Enter phát, Esc đóng.
 - F11: toàn màn hình. Phím cách: phát / tạm dừng. Ctrl + / Ctrl -: cỡ chữ.
   Đổi phím tắt ở nút ba gạch
   > Keyboard shortcuts: bấm một dòng rồi bấm phím mới. Mũi tên không cần Ctrl.

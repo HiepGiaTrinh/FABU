@@ -207,6 +207,7 @@ class Sidebar extends Component {
         this.filterText = this.query; this.preScroll = 0;
         this._loadSoon(30);       // de panel hien ra truoc roi moi doc thu vien
         this.pane = new PlaylistPane(this);
+        this.near = this.remote = false; HS.findHere = remote => this.find(remote);      // near: mo bang phim tat; remote: phim do khung khac chuyen toi
         this.ahead = new TypeAhead({ count: () => this.tree.rows.length, name: i => this.tree.rows[i].name, at: () => { const p = this.tree.visible(this.sel); return p ? this.tree.index.get(p) : -1; },
             go: i => this._step(i, 350), far: key => this._stepFar(key), redraw: () => this.repaint() });
     }
@@ -219,10 +220,11 @@ class Sidebar extends Component {
         if (this.w > 0 && this.w !== this.told) { this.told = this.w; window.NotifyOthers('hs_side', this.w); }   // de menu cua thanh phat hien dung cho
         let y = this.y + S(16);
         const b = this.b = {};
-        const mw = HS.chrome ? S(34) : 0;       // nut menu dung truoc o tim kiem
-        b.menu = mw ? { x: x - S(12), y, w: S(40), h: S(40) } : null;
-        b.search = { x: x + mw, y, w: Math.max(0, w - mw), h: S(40) };
-        b.clear = { x: x + w - S(36), y, w: S(36), h: S(40) };
+        // Nut menu dung truoc o tim kiem. Bieu tuong thang cot voi bieu tuong o hang nut duoi, o tim thang voi chu va mep phai cua hang do
+        const mw = HS.chrome ? S(36) : 0;
+        b.menu = mw ? { x: lx, y: y + S(3), w: S(34), h: S(34) } : null;
+        b.search = { x: lx + mw, y, w: Math.max(0, lw - mw), h: S(40) };
+        b.clear = { x: lx + lw - S(38), y, w: S(36), h: S(40) };
         y += S(40) + S(12);
         const g = S(4), slim = lw < S(300), third = slim ? S(36) : Math.floor((lw - 2 * g) / 3), wide = Math.floor((lw - third - 2 * g) / 2);        // hep thi nut Stats chi con hinh
         b.nav = [{ x: lx, y, w: wide, h: row }, { x: lx + wide + g, y, w: wide, h: row }, { x: lx + lw - third, y, w: third, h: row, slim }];
@@ -237,11 +239,15 @@ class Sidebar extends Component {
         b.head = { x, y: y + gap, w, h: head };
         y += gap + head;
         b.list = { x: lx, y, w: lw, h: Math.max(0, this.y + this.h - y) };
-        const hint = 'Search songs, artists, albums';
-        this.hint = hint;
-        this.hintFont = this._measure(hint, TYPE.meta()) <= this._fieldW() ? TYPE.meta() : TYPE.small();
+        this._hint();
         this._fit();
         this._syncScroll();
+    }
+    /** Chu mo trong o tim: mo bang phim tat thi noi ro tim trong playlist nao. */
+    _hint() {
+        const p = this.near ? plman.ActivePlaylist : -1, n = p >= 0 && p < plman.PlaylistCount ? plman.GetPlaylistName(p) : '';
+        this.hint = n ? 'Find in “' + n + '”' : 'Search songs, artists, albums';
+        this.hintFont = this._measure(this.hint, TYPE.meta()) <= this._fieldW() ? TYPE.meta() : TYPE.small();
     }
     _rowH() { return S(36); }
     _rowCount() { return this.tree.rows.length; }
@@ -263,6 +269,9 @@ class Sidebar extends Component {
             if (name !== 'state' && this._readNow()) this.repaint();
         } else if (name === 'library') {
             this._loadSoon(1000);
+        } else if (name === 'typekey' || name === 'typechar' || name === 'typeend') {
+            if (!this.remote) return;
+            if (name === 'typekey') this.keyDown(a); else if (name === 'typechar') this.char(a); else this._blur();
         } else if (name === 'nav') {
             let dirty = this.view !== HS.nav.view;
             this.view = HS.nav.view;
@@ -460,9 +469,9 @@ class Sidebar extends Component {
         } else roundRect(gr, s.x, s.y, s.w, s.h, r, this.over === SB.SEARCH || this.over === SB.CLEAR ? HS.lit(0.12) : HS.lit(0.08));
         icon(gr, ICON.search, 16, typing || this.query ? T.text : T.sub, s.x + S(12), s.y, S(20), s.h);
 
-        const fx = this._fieldX(), fw = this._fieldW(), font = TYPE.meta();
-        if (!this.query) text(gr, this.hint, this.hintFont, T.sub, fx, s.y, fw, s.h);
-        else if (!typing) text(gr, this.query, font, T.text, fx, s.y, fw, s.h);
+        const fx = this._fieldX(), fw = this._fieldW(), font = TYPE.meta(), up = S(1);      // chu Segoe UI nam thap hon tam o mot chut
+        if (!this.query) text(gr, this.hint, this.hintFont, T.sub, fx, s.y - up, fw, s.h);
+        else if (!typing) text(gr, this.query, font, T.text, fx, s.y - up, fw, s.h);
         else {
             const lo = Math.max(this.first, Math.min(this.caret, this.anchor)), hi = Math.max(this.caret, this.anchor);
             if (hi > lo) {
@@ -470,7 +479,7 @@ class Sidebar extends Component {
                 const x2 = Math.min(fw, this._measure(this.query.slice(this.first, hi), font));
                 gr.FillSolidRect(fx + x1, s.y + S(10), x2 - x1, s.h - S(20), withAlpha(T.accent, 90));
             }
-            text(gr, this.query.slice(this.first), font, T.text, fx, s.y, fw, s.h, SB.CLIPPED);
+            text(gr, this.query.slice(this.first), font, T.text, fx, s.y - up, fw, s.h, SB.CLIPPED);
         }
         if (typing && this.blinkOn) {
             const cx = this.query ? this._measure(this.query.slice(this.first, this.caret), font) : 0;
@@ -596,6 +605,7 @@ class Sidebar extends Component {
         if (this.kbd) { this.kbd = false; this.repaint(); }
         if (z === SB.SCROLL) { this.press = SB.NONE; this.scroll.down(x, y); }
         else if (z === SB.SEARCH) {
+            this._own();
             const i = this._indexAt(x);
             this._focusField();
             this.selecting = true;
@@ -609,7 +619,7 @@ class Sidebar extends Component {
         const z = this.press; this.press = SB.NONE;
         if (this.splitting) { this.splitting = false; window.SetProperty(SB.PROP_SPLIT, this.split); this._hover(x, y); this.repaint(); return; }
         if (z === SB.NONE || z !== this._hover(x, y)) return;
-        if (z === SB.CLEAR) { this._focusField(); this._replace(0, this.query.length, ''); this._send(); }
+        if (z === SB.CLEAR) { this._own(); this._focusField(); this._replace(0, this.query.length, ''); this._send(); }
         else if (z === SB.MENU) { const m = this.b.menu; HS.mainMenu(m.x, m.y + m.h + S(4)); }
         else if (z === SB.NAV_LIST) HS.go('artists', { album: null, artist: null });
         else if (z === SB.NAV_ALBUM) HS.go('albums', { album: null });
@@ -708,14 +718,21 @@ class Sidebar extends Component {
         this.blinkTimer = setInterval(() => { this.blinkOn = !this.blinkOn; this._repaintField(); }, SB.BLINK);
         this._repaintField();
     }
+    /** Mo o tim bang phim tat (Ctrl+F), chu dang co duoc chon san. */
+    find(remote) {
+        this.remote = !!remote; this.near = true; if (!remote) setFocusTo(this); this._hint(); this._focusField(); this.anchor = 0; this._moveCaret(this.query.length, true); this.repaint();
+        if (this.query.trim() && !HS.nav.near) { this.sent = ''; this._send(); }
+    }
+    /** Bam chuot vao o: ban phim ve thang khung nay, tim nhu binh thuong. */
+    _own() { if (this.remote) { this.remote = false; window.NotifyOthers('hs_typeoff', ''); } if (this.near && !this.query) { this.near = false; this._hint(); this._repaintField(); } }
     _focusField() { this.typing = true; this._shortcuts(true); this._wake(); }
     /** Khi dang go, phim chu khong duoc chay phim tat cua foobar2000 (chi JSplitter co ham nay). */
-    _shortcuts(block) { if (typeof window.SetShortcutFilter === 'function') window.SetShortcutFilter(block, true); }
+    _shortcuts(block) { HS.keys.soft(block); }
     _blur() {
         if (this.blinkTimer) { clearInterval(this.blinkTimer); this.blinkTimer = 0; }
         this.selecting = false;
         if (!this.typing) return;
-        this.typing = false; this.blinkOn = false;
+        this.typing = false; this.blinkOn = false; this._own();
         this._shortcuts(this.focused);
         this.anchor = this.caret;
         this._fit(); this._repaintField();
@@ -743,7 +760,7 @@ class Sidebar extends Component {
         const q = this.query.trim();
         if (q === this.sent) return;
         this.sent = q;
-        HS.go(HS.nav.view, { query: q });       // khung giua hien ket qua ben canh, man hinh dang xem giu nguyen
+        HS.go(HS.nav.view, { query: q, near: this.near });       // khung giua hien ket qua ben canh, man hinh dang xem giu nguyen
     }
     _copy() {
         const s = this.query.slice(Math.min(this.caret, this.anchor), Math.max(this.caret, this.anchor));
@@ -785,12 +802,13 @@ class Sidebar extends Component {
         const shift = utils.IsKeyPressed(0x10), lo = Math.min(this.caret, this.anchor), hi = Math.max(this.caret, this.anchor);
         switch (vk) {
             case 27:   // Esc: xoa tu khoa, bam lan nua thi roi o
-                if (this.query) { this._replace(0, this.query.length, ''); this._send(); } else this._blur();
+                if (this.query) { this._replace(0, this.query.length, ''); this._send(); if (!this.near) break; }
+                this._blur();       // mo bang phim tat thi mot lan Esc la xong
                 break;
             case 13: this._send(); window.NotifyOthers('hs_find', vk); break;       // phat ket qua dang chon
             case 38: if (this.query) window.NotifyOthers('hs_find', vk); break;
             case 40:   // dang co tu khoa: di trong khung ket qua; khong thi xuong cay
-                this._send(); if (this.query) { window.NotifyOthers('hs_find', vk); break; } this._blur();
+                this._send(); if (this.query) { window.NotifyOthers('hs_find', vk); break; } if (this.remote) break; this._blur();
                 if (this.tree.rows.length) this._step(0);
                 break;
             case 46: if (lo !== hi) this._insert(''); else this._replace(this.caret, this._next(this.caret), ''); break;

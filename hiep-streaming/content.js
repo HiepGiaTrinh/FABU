@@ -676,10 +676,10 @@ class CtTrackList extends CtView {
         if (g.hr) {
             // Cả album Hi-Res: thông số hai dòng rồi tới logo, dóng thẳng mép phải cột thời lượng, đối xứng với bìa bên trái.
             // Chỉ logo mang màu vàng, chữ theo đúng hai bậc của tên album và nghệ sĩ.
-            const [bits, khz] = g.hr.split('/'), one = bits + '-bit', two = khz ? khz + ' kHz' : '', lw = Math.ceil(Math.max(gr.CalcTextWidth(one, TYPE.smallBold()), gr.CalcTextWidth(two || ' ', TYPE.small()))) + S(4);
-            const q = S(28), rx = x + c.len + c.lenW - q, span = c.len + c.lenW - q - c.title, spec = span - lw - S(26) >= S(150), room = Math.max(0, span - S(16) - (spec ? lw + S(10) : 0));
-            nameW = subW = room; HS.hiRes(gr, rx, y + S(10) + Math.round((s - q) / 2), q);
-            if (spec) { const tx = rx - S(10) - lw; text(gr, one, TYPE.smallBold(), T.text, tx, two ? y + S(12) : y + S(10), lw, two ? S(20) : s, DT.R); if (two) text(gr, two, TYPE.small(), ctDim(bg), tx, y + S(32), lw, S(18), DT.R); }
+            const [bits, khz] = g.hr.split('/'), one = bits + '-bit', two = khz ? khz + ' kHz' : '', lw = Math.ceil(Math.max(gr.CalcTextWidth(one, TYPE.spec()), gr.CalcTextWidth(two || ' ', TYPE.specSub()))) + S(4);
+            const q = S(28), rx = x + c.len + c.lenW - q, span = c.len + c.lenW - q - c.title, spec = span - lw - S(26) >= S(150), room = Math.max(0, span - S(16) - (spec ? lw + S(10) : 0)), ly = y + S(10) + Math.round((s - q) / 2);
+            nameW = subW = room; HS.hiRes(gr, rx, ly, q);
+            if (spec) { const tx = rx - S(10) - lw; text(gr, one, TYPE.spec(), T.text, tx, two ? ly - S(4) : ly, lw, two ? S(17) : q, DT.R); if (two) text(gr, two, TYPE.specSub(), ctDim(bg), tx, ly + q - S(14), lw, S(17), DT.R); }
         }
         text(gr, g.name, TYPE.section(), this.isAr && this.zone && this.zone.g === g ? ctAccentOn(bg) : T.text, x + c.title, y + S(9), nameW, S(24));
         text(gr, sub, TYPE.small(), ctDim(bg), x + c.title, y + S(34), subW, S(18));
