@@ -55,7 +55,7 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 ## Tính năng
 
 - **Màu theo bìa album** cho cả cửa sổ, khung kính bật tắt được.
-- **Hình nền**: bìa album đang phát làm mờ, tự đổi theo bài, hoặc ảnh của bạn (mờ hay nét). Chỉnh độ sáng 5 mức, ảnh tự tối vừa đủ để chữ luôn dễ đọc.
+- **Hình nền**: bìa album đang phát làm mờ, tự đổi theo bài, hoặc ảnh của bạn (mờ hay nét). Chỉnh độ sáng 5 mức, ảnh tự tối vừa đủ để chữ luôn dễ đọc. Bỏ ảnh bằng *Delete my picture*, file gốc của bạn vẫn còn.
 - **Lời nhạc** chạy theo bài, có bản lớn giữa màn hình, chỉnh nhanh chậm và cỡ chữ cho từng bài. Không có lời thì tự tìm thêm ở LRCLIB và lyrics.ovh. Vẫn không ra thì có cửa sổ **Find lyrics**: sửa tên bài, xem trước từng bản rồi chọn, mở LyricFind hoặc Google trong trình duyệt, dán lời vừa chép.
 - **Hàng đợi**: kéo thả để xếp, kéo sang trái để bỏ, *Play next from here*, giữ đúng thứ tự khi phát ngẫu nhiên.
 - **Artists, Albums** dạng lưới, logo Hi-Res cho album từ 24 bit.
@@ -90,6 +90,13 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 Giao diện có gọi mạng để tìm bìa (iTunes, Deezer, MusicBrainz, Cover Art Archive) và lời nhạc (LRCLIB, lyrics.ovh). Khi đó tên bài, nghệ sĩ hoặc album được gửi đi. Tắt tìm bìa ở nút ba gạch > *Find missing covers*. ESLyric có nguồn tìm lời riêng, chỉnh trong cài đặt của nó.
 
 Các file `.ps1` là script phụ: đo DR, chọn ảnh, nhận diện màn hình, lăn chuột khi đang kéo thả.
+
+## Cảm ơn
+
+Cảm ơn hai bạn đã góp ý tưởng:
+
+- **Nguyên**: tính năng Stats.
+- **Việt**: hình nền (Background), hẹn giờ tắt nhạc (Sleep timer) và chỉnh font.
 
 ## Ghi chú
 

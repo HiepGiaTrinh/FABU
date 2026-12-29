@@ -1112,13 +1112,18 @@ HS.bg = {
     fade(gr, x, y, w, h, up) {
         if (!this.cur) return false; const n = Math.max(1, Math.min(8, Math.floor(h))); for (let i = 0; i < n; i++) { const a = Math.round(h * i / n), b = Math.round(h * (i + 1) / n), v = (i + 0.5) / n; this.put(gr, x, y + a, w, b - a, Math.round(255 * (up ? 1 - v : v))); } return true;
     },
+    /** Bo anh rieng: dang dung thi tat nen. Hai ban chep trong backgrounds vao thung rac, anh goc cua nguoi dung khong bi dung toi. */
+    drop() {
+        const f = this.opt.f; if (!f) return; this.send(this.mode === 'file' ? { m: 'off', f: '' } : { f: '' }); HS.say('Background picture deleted. Your original file is untouched.');
+        if (/^bg-[a-z0-9]+\.jpg$/.test(f)) setTimeout(() => [f, this.small(f)].forEach(q => { try { if (utils.FileExists(this.DIR + q)) utils.RecyclePath(this.DIR + q); } catch (e) { console.log('HS background: ' + e); } }), 1500);      // cac khung khac kip dong anh
+    },
     label() { return this.mode === 'off' ? 'Off' : this.mode === 'cover' ? 'Album cover' : 'Picture'; },
     /** Muc Background trong menu chinh. */
     items() {
         const o = this.opt, n = BGD.dims.length, pc = d => Math.round(100 * (n - d) / n) + '%', pick = !!HS.look && !!HS.look.pickBack;
         return [
             { t: 'Off', on: o.m === 'off', f: () => this.send({ m: 'off' }) }, { t: 'Playing album cover', on: o.m === 'cover', f: () => this.send({ m: 'cover' }) },
-            o.f ? { t: 'My picture', on: o.m === 'file', f: () => this.send({ m: 'file' }) } : null, pick ? { t: o.f ? 'Choose another picture…' : 'Choose a picture…', f: () => HS.look.pickBack() } : null,
+            o.f ? { t: 'My picture', on: o.m === 'file', f: () => this.send({ m: 'file' }) } : null, pick ? { t: o.f ? 'Choose another picture…' : 'Choose a picture…', f: () => HS.look.pickBack() } : null, o.f ? { t: 'Delete my picture', danger: true, f: () => this.drop() } : null,
             o.m === 'off' ? null : { t: 'Brightness', step: { v: pc(o.d), wide: ['100%'], less: o.d < n - 1 && (() => this.send({ d: o.d + 1 })), more: o.d > 0 && (() => this.send({ d: o.d - 1 })) } },
             o.m === 'file' ? { t: 'Blur the picture', sw: o.b, f: () => this.send({ b: !this.opt.b }) } : null
         ].filter(Boolean);
