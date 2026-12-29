@@ -93,10 +93,10 @@ Các file `.ps1` là script phụ: đo DR, chọn ảnh, nhận diện màn hìn
 
 ## Cảm ơn
 
-Cảm ơn hai bạn đã góp ý tưởng:
+Ý tưởng của:
 
-- **Nguyên**: tính năng Stats.
-- **Việt**: hình nền (Background), hẹn giờ tắt nhạc (Sleep timer) và chỉnh font.
+- **Nghiêng**: tính năng Stats.
+- **Vịt**: hình nền (Background), hẹn giờ tắt nhạc (Sleep timer) và chỉnh font.
 
 ## Ghi chú
 
