@@ -36,7 +36,7 @@ HS.unit = (function () {
     let k = null; try { k = HS.detectScale(); } catch (e) { }
     return k || window.GetProperty(SCREENS.prop, 0) || (window.DPI > 0 ? window.DPI / 96 : 1);
 })();
-const ZOOM = { prop: 'HS.Co chu (%)', base: 115, steps: [[100, 'Small'], [115, 'Medium'], [130, 'Large'], [145, 'Extra large']] };
+const ZOOM = { prop: 'HS.Co chu (%)', base: 115, steps: [[85, 'Extra small'], [100, 'Small'], [115, 'Medium'], [130, 'Large'], [145, 'Extra large']] };
 HS.zoom = (z => z >= 80 && z <= 200 ? z : 100)(window.GetProperty(ZOOM.prop, ZOOM.base));
 HS.scale = HS.unit * HS.zoom / 100;
 HS.setZoom = function (z) { if (z === HS.zoom) return; window.SetProperty(ZOOM.prop, z); HS.rescale(HS.unit, z); };
@@ -329,7 +329,7 @@ HS.quality = function (s) {
     const p = String(s || '').split('|'), bits = parseInt(p[1], 10) || 0, khz = Math.round((parseInt(p[2], 10) || 0) / 100) / 10, pair = bits && khz ? bits + '/' + khz : '';
     return { hires: bits >= 24 ? pair || String(bits) : '', label: p[0] + (pair ? ' ' + pair : parseInt(p[3], 10) ? ' ' + parseInt(p[3], 10) + ' kbps' : '') };
 };
-const HR = HS.sized({ FILE: (fb.ProfilePath || '') + 'hiep-streaming\\hires.png' }, () => ({ h: S(32), img: null }));
+const HR = HS.sized({ FILE: (fb.ProfilePath || '') + 'hiep-streaming\\hires.png' }, () => ({ h: S(32), at: new Map() }));
 HS.hiResWidth = function () { return HR.h; };
 /** Co chu lon nhat de str vua be ngang w. */
 HS.fitFont = function (gr, str, face, w) { let p = 16; while (p > 4 && gr.CalcTextWidth(str, F(p, face)) > w) p -= 0.25; return F(p, face); };
@@ -338,10 +338,9 @@ HR.load = function (s) {
     try { let im = GX.Image(HR.FILE); if (!im) return null; while (im.Width >= 4 * s) im = im.Resize(im.Width >> 1, im.Height >> 1, 7); return im.Resize(s, s, 7); } catch (e) { return null; }
 };
 /** Ve logo Hi-Res Audio; thieu file anh thi tu ve: o vuong vang, chu den; dai den ben duoi, chu vang. Dung mot lan roi chep. Tra ve be ngang. */
-HS.hiRes = function (gr, x, y) {
-    const s = HR.h;
-    if (!HR.img) HR.img = HR.load(s);
-    if (!HR.img) {
+HS.hiRes = function (gr, x, y, size, alpha) {
+    const s = size || HR.h; let img = HR.at.get(s) || HR.load(s);
+    if (!img) {
         const im = GX.CreateImage(s, s), g = im.GetGraphics(), e = Math.max(1, S(1)), r = S(4), cut = Math.round(s * 0.6), ink = RGB(12, 11, 9);
         roundRect(g, 0, 0, s, s, r, T.gold);
         roundRect(g, e, cut - r, s - 2 * e, s - e - cut + r, r - e, ink);
@@ -351,10 +350,15 @@ HS.hiRes = function (gr, x, y) {
         const a = HS.fitFont(g, 'Hi-Res', 'black', s - S(5)), b = HS.fitFont(g, 'AUDIO', 'bold', s - S(8));
         g.DrawString('Hi-Res', a, ink, -s, 0, 3 * s - 1, cut - Math.round(a.Size * 0.24), SF_CENTER);
         g.DrawString('AUDIO', b, T.gold, -s, cut, 3 * s, s - cut - e - Math.round(b.Size * 0.24), SF_CENTER);
-        g.SetTextRenderingHint(0); im.ReleaseGraphics(g); HR.img = im;
+        g.SetTextRenderingHint(0); im.ReleaseGraphics(g); img = im;
     }
-    gr.DrawImage(HR.img, x, y, s, s, 0, 0, s, s);
+    HR.at.set(s, img); gr.DrawImage(img, x, y, s, s, 0, 0, s, s, 0, alpha === undefined ? 255 : alpha);
     return s;
+};
+/** Logo Hi-Res o goc phai ben duoi cua mot bia vuong canh w; ba co theo co bia, vien toi mong de tach khoi anh sang mau. */
+HS.hiResOn = function (gr, x, y, w, alpha) {
+    const a = alpha === undefined ? 255 : alpha, s = w < S(110) ? S(24) : w < S(240) ? HR.h : S(44), m = w < S(110) ? S(5) : w < S(240) ? S(8) : S(12), e = S(1), bx = x + w - s - m, by = y + w - s - m;
+    if (a <= 0) return; roundRect(gr, bx - e, by - e, s + 2 * e, s + 2 * e, S(2), RGBA(0, 0, 0, Math.round(a * 0.35))); HS.hiRes(gr, bx, by, s, a);
 };
 /** O thay the khi khong co bia. */
 HS.drawNoCover = function (gr, x, y, size, radius) {

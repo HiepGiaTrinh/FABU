@@ -179,9 +179,10 @@ class NowPlaying extends Component {
             put(this.fadeFrom, 255);
             put(this.current(), Math.round(255 * Math.min(1, this.fadeK)));
         } else put(this.current(), 255);
+        if (c.w > 0 && HS.now.quality && HS.now.quality.hires) HS.hiResOn(gr, c.x, c.y, c.w);
 
         if (this.over && c.w > 0 && this.slides.length) {
-            const d = S(36), bx = c.x + c.w - d - S(12), by = c.y + c.h - d - S(12);
+            const d = S(36), bx = c.x + c.w - d - S(12), by = c.y + S(12);      // goc duoi danh cho logo Hi-Res
             circle(gr, bx, by, d, RGBA(0, 0, 0, 170));
             icon(gr, ICON.expand, 14, T.text, bx, by, d, d);
         }

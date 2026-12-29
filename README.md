@@ -19,6 +19,8 @@ Tải từ trang chính thức của từng tác giả. Chọn bản có hỗ tr
 
 > **Phải bật thêm một mục cho lời nhạc:** cài ESLyric xong, vào *File > Preferences > Advanced*, tìm mục **ESLyric**, đổi **`pref.script.expose`** thành **True**, bấm Apply rồi khởi động lại foobar2000. Chưa bật thì khung lời báo "Turn on pref.script.expose in ESLyric, Advanced".
 
+> **Nên bật cho JSplitter:** *Preferences > Advanced > Tools > JSplitter > Performance*, tích **Use high-resolution timers**, bấm Apply rồi khởi động lại foobar2000. Có mục này thì hình chuyển động mượt và mới chọn được **Frame rate** trong nút ba gạch.
+
 ### Tuỳ chọn
 
 | Plugin / phần mềm | Dùng để | Tải ở |
@@ -74,7 +76,7 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 | Khung báo không tìm thấy file | Thư mục `hiep-streaming` nằm sai chỗ (bước 6) |
 | Không có lời nhạc | Chưa cài ESLyric, hoặc chưa bật `pref.script.expose` |
 | Chữ mờ khi màn hình phóng to 125-150% | Chuột phải `foobar2000.exe` > *Properties > Compatibility > Change high DPI settings* > tích *Override high DPI scaling behavior*, chọn *Application* |
-| Visualizer giật | *Preferences > Advanced*, mục JSplitter, bật *Use high-resolution timers* |
+| Visualizer giật, hoặc không chọn được *Frame rate* | *Preferences > Advanced > Tools > JSplitter > Performance*, bật *Use high-resolution timers*, rồi khởi động lại foobar2000 |
 
 ## Quyền riêng tư
 

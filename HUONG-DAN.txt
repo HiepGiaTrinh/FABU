@@ -69,8 +69,9 @@ NẾU BỊ LỖI
 - Chữ mờ trên màn hình phóng to 125-150 %: chuột phải foobar2000.exe
   > Properties > Compatibility > Change high DPI settings
   > tích "Override high DPI scaling behavior", chọn "Application".
-- Visualizer giật: File > Preferences > Advanced, mục JSplitter,
-  bật "Use high-resolution timers".
+- Visualizer giật, hoặc không chọn được Frame rate: File > Preferences >
+  Advanced > Tools > JSplitter > Performance, bật "Use high-resolution
+  timers", rồi khởi động lại foobar2000.
 
 
 CẦN BIẾT

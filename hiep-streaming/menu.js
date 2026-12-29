@@ -264,6 +264,10 @@ HS.mainMenu = function (x, y, spread, off) {
     if (spread) { M.spread = new Set(spread); M.fresh(false); M.off = Math.min(M.max, Math.max(0, off || 0)); M.repaint(); }
 };
 HS.menuWhere = null;      // cho dat menu chinh, tinh lai khi doi ty le
+/** JSplitter chua bat bo dem gio do phan giai cao thi khong giu duoc nhip khung hinh: chi cach bat, thay vi giau muc nay di. */
+HS.fpsHelp = function () {
+    return [{ t: 'JSplitter\'s high-resolution timers are off.', note: true }, { t: 'Preferences > Advanced > Tools >', note: true }, { t: 'JSplitter > Performance: turn on', note: true }, { t: '"Use high-resolution timers",', note: true }, { t: 'then restart foobar2000.', note: true }, '-', { t: 'Open Preferences', f: () => fb.ShowPreferences() }];
+};
 HS.mainItems = function () {
     const roots = ['File', 'Edit', 'View', 'Playback', 'Library', 'Help'], tree = {};
     let all = []; try { all = JSON.parse(fb.EnumerateMainMenuCommands()); } catch (e) { console.log('HS menu: ' + e); }
@@ -284,7 +288,7 @@ HS.mainItems = function () {
         { t: 'Frames', sub: HS.FRAMES.map(z => ({ t: z[1], on: z[0] === HS.frame.mode, f: () => { if (z[0] === HS.frame.mode) return; window.NotifyOthers('hs_frame', z[0]); HS.frame.set(z[0]); } })) },
         { t: 'Text font', sub: HS.TEXTS.map(z => ({ t: z[1], on: z[0] === HS.textFace, f: () => { if (z[0] === HS.textFace) return; window.NotifyOthers('hs_text', z[0]); HS.setText(z[0]); } })) },
         { t: 'Title font', sub: HS.FACES.map(z => ({ t: z[1], on: z[0] === HS.face, f: () => { if (z[0] === HS.face) return; window.NotifyOthers('hs_face', z[0]); HS.setFace(z[0]); } })) },
-        HS.steady && { t: 'Frame rate', sub: HS.FPS.map(z => ({ t: z[1], on: z[0] === (HS.auto ? 'auto' : HS.fps), hint: HS.auto && z[0] === 'auto' ? HS.fps + ' fps now' : '', f: () => { window.NotifyOthers('hs_fps', z[0]); HS.setFps(z[0]); } })) },
+        { t: 'Frame rate', sub: !HS.steady ? HS.fpsHelp() : HS.FPS.map(z => ({ t: z[1], on: z[0] === (HS.auto ? 'auto' : HS.fps), hint: HS.auto && z[0] === 'auto' ? HS.fps + ' fps now' : '', f: () => { window.NotifyOthers('hs_fps', z[0]); HS.setFps(z[0]); } })) },
         { t: 'Sound output', sub: HS.out.items() },
         { t: 'Measure DR on click', on: dr, f: () => { window.SetProperty('HS.Tu do DR', !dr); window.NotifyOthers('hs_autodr', !dr); } },
         { t: 'Find missing covers', on: ac, f: () => { window.SetProperty('HS.Tu tim bia', !ac); window.NotifyOthers('hs_autocover', !ac); } },

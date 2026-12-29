@@ -712,7 +712,7 @@ class CtTrackList extends CtView {
         const img = face ? face.at(b.cov, S(8)) : ctCover(this.heroCache, this.heroKey(i), () => this.heroLeads(i), true);
         if (img !== undefined) this.heroImg = img;           // giữ bìa cũ tới khi bìa mới sẵn sàng
         HS.shadow(gr, x + b.cx, top + b.cy, b.cov, b.cov, S(8));
-        ctDrawCover(gr, this.heroImg, x + b.cx, top + b.cy, b.cov, S(8));
+        ctDrawCover(gr, this.heroImg, x + b.cx, top + b.cy, b.cov, S(8)); if (d.allHr) HS.hiResOn(gr, x + b.cx, top + b.cy, b.cov);
         if (this.isSub) {
             const k = b.back, c = hot === 'back' ? T.text : dim;
             if (hot === 'back') roundRect(gr, x + k.x, top + k.y, k.w, k.h, Math.floor(k.h / 2), RGBA(255, 255, 255, 24));
@@ -721,9 +721,7 @@ class CtTrackList extends CtView {
         }
         text(gr, d.name, b.font(), T.text, x + b.tx, top + b.name, b.tw, b.nameH);
         if (b.artist >= 0 && d.artist) text(gr, d.artist, TYPE.artist(), hot === 'artist' ? ctAccentOn(m) : T.text, x + b.tx, top + b.artist, b.tw, S(22));
-        let mx = b.tx;
-        const ly = top + b.meta + Math.round((S(22) - HR.h) / 2);
-        if (d.allHr) mx += HS.hiRes(gr, x + mx, ly) + S(10);
+        const mx = b.tx;
         text(gr, b.metaText + (d.allHr.length > 2 ? ', ' + d.allHr.replace('/', '-bit / ') + ' kHz' : ''), TYPE.meta(), dim, x + mx, top + b.meta, b.tw - (mx - b.tx), S(22));
         this.paintPlay(gr, b.play, top, 20, hot === 'play', this.isDown('play'));
         this.paintReturn(gr, top + (this.ret ? this.ret.y : 0));
@@ -1249,10 +1247,7 @@ class CtAlbumGrid extends CtView {
         const pk = a.pic || a.key; let img = ctCover(this.covers, pk, () => ctLeads(a), mayLoad);
         if (img === undefined && this.old) img = this.old.map.get(pk);
         ctDrawCover(gr, img, b.x, b.y, s, this.rad(s));
-        if (a.hires) {
-            const e = S(1), bx = b.x + S(8), by = b.y + S(8);
-            roundRect(gr, bx - e, by - e, HR.h + 2 * e, HR.h + 2 * e, S(2), RGBA(0, 0, 0, 90)); HS.hiRes(gr, bx, by);
-        }
+        if (a.hires) HS.hiResOn(gr, b.x, b.y, s, hover ? Math.round(255 * Math.pow(1 - Math.min(1, Math.max(0, this.rise)), 3)) : 255);      // nút phát hiện ở cùng góc: logo nhường chỗ
         text(gr, a.name, TYPE.name(), playing ? ctAccentOn(T.base) : T.text, b.x, b.y + s + S(10), s, S(22), this.align);
         text(gr, this.sub(a), TYPE.small(), ctDim(T.base), b.x, b.y + s + S(32), s, S(18), this.align);
         if (!hover || this.rise <= 0) return;
