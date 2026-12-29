@@ -1,0 +1,82 @@
+﻿HIEP STREAMING - giao diện cho foobar2000 64-bit
+================================================
+
+Đang chạy trên: foobar2000 2.26.5 (64-bit), Windows 11, JSplitter 4.4.8.
+Hãy tải plugin từ trang chính thức của từng tác giả.
+
+
+BẮT BUỘC
+--------
+1. foobar2000 bản 64-bit:  https://www.foobar2000.org
+2. JSplitter (foo_uie_jsplitter, x64, từ 4.4.8): chạy toàn bộ giao diện.
+      https://github.com/dima-lur/jsplitter/releases
+      (chọn file không có đuôi _RU)
+3. ESLyric (foo_uie_eslyric, x64, từ 1.0.8.0): lời nhạc.
+      https://github.com/ESLyric/release/releases
+   Cài xong PHẢI bật thêm: File > Preferences > Advanced > mục ESLyric
+   > đổi "pref.script.expose" thành True > Apply > khởi động lại.
+   Thiếu bước này thì khung lời không hiện lời nào.
+
+TUỲ CHỌN
+--------
+- ffmpeg (có trong PATH): để giao diện tự đo Dynamic Range.
+- DR Meter (foo_dr_meter): mục "Measure dynamic range" trong menu chuột phải.
+- ASIO output (foo_out_asio): thêm thiết bị ASIO vào nút chọn đầu ra.
+- Super Audio CD Decoder (foo_input_sacd): phát DSD và SACD.
+- Font SVN-Gotham: giống hệt bản gốc. Không có thì dùng Segoe UI.
+Không cần OpenLyrics, Columns UI hay plugin visualizer.
+
+Cài plugin: mở foobar2000 > File > Preferences > Components > Install...
+> chọn file .fb2k-component > Apply > khởi động lại foobar2000.
+
+
+CÀI GIAO DIỆN
+-------------
+0. Sao lưu trước: File > Preferences > Display > Default User Interface
+   > Export theme... để có thể quay lại giao diện cũ.
+1. Tắt foobar2000.
+2. Nhấn Windows + R, gõ dòng dưới đây rồi Enter:
+      %APPDATA%\foobar2000-v2
+   (Bản portable: mở thư mục "profile" cạnh foobar2000.exe.)
+3. Chép cả thư mục "hiep-streaming" trong file zip vào đó.
+   Phải ra đúng như sau:  foobar2000-v2\hiep-streaming\common.js
+4. Mở foobar2000 > File > Preferences > Display > Default User Interface
+   > Import theme... > chọn file "Hiep Streaming.fth".
+5. Khởi động lại foobar2000.
+
+Cập nhật bản mới: tắt foobar2000 rồi chép đè thư mục "hiep-streaming".
+Đừng xoá thư mục cũ: bìa đã chọn, yêu thích và Stats nằm trong đó.
+
+Thư viện nhạc: File > Preferences > Media Library > Add... thư mục nhạc.
+
+
+DÙNG NHANH
+----------
+- Nút ba gạch góc trên trái: cỡ chữ, font, kiểu khung (Frames), đầu ra âm thanh.
+- Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
+- Chuột phải vào bài hát: Add to queue, Play next from here, tìm bìa khác.
+- Stats (cạnh Albums): bài, nghệ sĩ, album nghe nhiều. Số liệu tính từ lúc cài,
+  lưu trong hồ sơ foobar (hiep-streaming\plays), không gửi đi đâu.
+- Find another cover > Save to music files: ghi bìa đã chọn vào file nhạc làm
+  Front cover, có hỏi lại trước khi ghi. Bìa cũ trong file bị thay hẳn. Bỏ qua WAV.
+
+
+NẾU BỊ LỖI
+----------
+- Khung báo không tìm thấy file: thư mục "hiep-streaming" nằm sai chỗ (bước 3).
+- Khung trống hoặc hiện "Missing component": chưa cài JSplitter bản x64.
+- Không có lời nhạc: chưa cài ESLyric hoặc chưa bật pref.script.expose.
+- Chữ mờ trên màn hình phóng to 125-150 %: chuột phải foobar2000.exe
+  > Properties > Compatibility > Change high DPI settings
+  > tích "Override high DPI scaling behavior", chọn "Application".
+- Visualizer giật: File > Preferences > Advanced, mục JSplitter,
+  bật "Use high-resolution timers".
+
+
+CẦN BIẾT
+--------
+- Giao diện có gọi mạng để tìm bìa (iTunes, Deezer, MusicBrainz) và lời nhạc
+  (lrclib.net, lyrics.ovh). Khi đó tên bài, nghệ sĩ hoặc album được gửi đi.
+  Tắt tìm bìa ở nút ba gạch > Find missing covers.
+- Các file .ps1 là script PowerShell phụ: đo DR, chọn ảnh bìa, nhận diện màn
+  hình và lăn chuột khi đang kéo thả.

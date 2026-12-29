@@ -1,0 +1,87 @@
+# Hiep Streaming
+
+Giao diện kiểu ứng dụng nghe nhạc trực tuyến cho **foobar2000 64-bit**: màu theo bìa album, visualizer, lời nhạc chạy theo bài, hàng đợi, trang Artists / Albums / Stats.
+
+*A streaming-style interface for foobar2000 (64-bit). Requires JSplitter; ESLyric is required for lyrics. See the component table below.*
+
+Đang chạy trên foobar2000 2.26.5 (64-bit), Windows 11, JSplitter 4.4.8, ESLyric 1.0.8.0.
+
+## Plugin cần cài
+
+Tải từ trang chính thức của từng tác giả. Chọn bản có hỗ trợ **64-bit (x64)**.
+
+### Bắt buộc
+
+| Plugin | Dùng để | Tải ở |
+|---|---|---|
+| **JSplitter** (`foo_uie_jsplitter`), từ 4.4.8 | Chạy toàn bộ giao diện. Thiếu plugin này thì các khung đều trống. | [github.com/dima-lur/jsplitter](https://github.com/dima-lur/jsplitter/releases) (file không có đuôi `_RU`) |
+| **ESLyric** (`foo_uie_eslyric`), từ 1.0.8.0 | Lời nhạc. Thiếu plugin này thì khung lời **không hiện lời nào**. | [github.com/ESLyric/release](https://github.com/ESLyric/release/releases) |
+
+> **Phải bật thêm một mục cho lời nhạc:** cài ESLyric xong, vào *File > Preferences > Advanced*, tìm mục **ESLyric**, đổi **`pref.script.expose`** thành **True**, bấm Apply rồi khởi động lại foobar2000. Chưa bật thì khung lời báo "Turn on pref.script.expose in ESLyric, Advanced".
+
+### Tuỳ chọn
+
+| Plugin / phần mềm | Dùng để | Tải ở |
+|---|---|---|
+| **ffmpeg** (có trong `PATH`) | Tự đo Dynamic Range khi bấm xem thông tin bài. Không có thì chỉ hiện DR đã ghi sẵn trong file. | [ffmpeg.org](https://ffmpeg.org/download.html) |
+| **DR Meter** (`foo_dr_meter`) | Mục "Measure dynamic range" trong menu chuột phải | [foobar2000.org](https://www.foobar2000.org/components/view/foo_dr_meter) |
+| **ASIO output** (`foo_out_asio`) | Thêm thiết bị ASIO vào nút chọn đầu ra. Shared và WASAPI Exclusive có sẵn trong foobar2000. | [foobar2000.org](https://www.foobar2000.org/components/view/foo_out_asio) |
+| **Super Audio CD Decoder** (`foo_input_sacd`) | Phát file DSD và SACD (`.dsf`, `.dff`, `.iso`) | [sourceforge.net/projects/sacddecoder](https://sourceforge.net/projects/sacddecoder/) |
+| Font **Gotham** (bản SVN) | Chữ giống bản gốc. Không có thì dùng Segoe UI. Font không kèm trong repo. | |
+
+Không cần cài: OpenLyrics, Columns UI, Spider Monkey Panel, plugin visualizer. Visualizer là một phần của giao diện này.
+
+**Cách cài plugin:** *File > Preferences > Components > Install...* > chọn file `.fb2k-component` > *Apply* > khởi động lại foobar2000.
+
+## Cài giao diện
+
+1. Sao lưu trước: *File > Preferences > Display > Default User Interface > Export theme...*
+2. Cài các plugin bắt buộc ở trên và bật `pref.script.expose`.
+3. Tắt foobar2000.
+4. Bấm **Code > Download ZIP** ở trang này rồi giải nén.
+5. Nhấn Windows + R, gõ `%APPDATA%\foobar2000-v2` rồi Enter. Bản portable: mở thư mục `profile` cạnh `foobar2000.exe`.
+6. Chép cả thư mục `hiep-streaming` vào đó. Kết quả đúng là `foobar2000-v2\hiep-streaming\common.js`.
+7. Mở foobar2000 > *File > Preferences > Display > Default User Interface > Import theme...* > chọn `Hiep Streaming.fth`.
+8. Khởi động lại foobar2000.
+
+Thêm nhạc: *File > Preferences > Media Library > Add...*
+
+**Cập nhật bản mới:** tắt foobar2000 rồi chép đè thư mục `hiep-streaming`. Đừng xoá thư mục cũ, vì bìa đã chọn, chỉnh giờ lời nhạc, danh sách yêu thích và số liệu Stats nằm trong đó.
+
+## Tính năng
+
+- **Màu theo bìa album** cho cả cửa sổ, có nhiều kiểu khung (Frames).
+- **Lời nhạc** chạy theo bài, có bản lớn giữa màn hình, chỉnh nhanh chậm và cỡ chữ cho từng bài. Không có lời thì tìm thêm ở LRCLIB và lyrics.ovh.
+- **Hàng đợi**: kéo thả để xếp, kéo sang trái để bỏ, *Play next from here*, giữ đúng thứ tự khi phát ngẫu nhiên.
+- **Artists, Albums** dạng lưới, logo Hi-Res cho album từ 24 bit.
+- **Stats**: bài, nghệ sĩ, album nghe nhiều. Tính từ lúc cài, chỉ lưu trên máy.
+- **Tìm bìa** thiếu hoặc sai, có thể ghi vào file nhạc làm Front cover (luôn hỏi trước, bỏ qua WAV).
+- **Visualizer** 20 Hz đến 20 kHz có thang dB, tự giảm khung hình khi GPU bận.
+- **Tìm kiếm** cả playlist lẫn thư viện, kéo kết quả vào đúng chỗ. Ctrl+Z để hoàn tác.
+
+## Dùng nhanh
+
+- Nút ba gạch góc trên trái: cỡ chữ, font, kiểu khung, đầu ra âm thanh.
+- Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
+- Chuột phải vào bài hát: thêm vào hàng đợi, tìm bìa khác, xem thông tin.
+- Phím cách: phát / tạm dừng. Bấm vào ảnh bìa lớn: xem ảnh to.
+
+## Nếu bị lỗi
+
+| Hiện tượng | Cách sửa |
+|---|---|
+| Khung trống hoặc "Missing component" | Chưa cài JSplitter bản x64 |
+| Khung báo không tìm thấy file | Thư mục `hiep-streaming` nằm sai chỗ (bước 6) |
+| Không có lời nhạc | Chưa cài ESLyric, hoặc chưa bật `pref.script.expose` |
+| Chữ mờ khi màn hình phóng to 125-150% | Chuột phải `foobar2000.exe` > *Properties > Compatibility > Change high DPI settings* > tích *Override high DPI scaling behavior*, chọn *Application* |
+| Visualizer giật | *Preferences > Advanced*, mục JSplitter, bật *Use high-resolution timers* |
+
+## Quyền riêng tư
+
+Giao diện có gọi mạng để tìm bìa (iTunes, Deezer, MusicBrainz, Cover Art Archive) và lời nhạc (LRCLIB, lyrics.ovh). Khi đó tên bài, nghệ sĩ hoặc album được gửi đi. Tắt tìm bìa ở nút ba gạch > *Find missing covers*. ESLyric có nguồn tìm lời riêng, chỉnh trong cài đặt của nó.
+
+Các file `.ps1` là script phụ: đo DR, chọn ảnh, nhận diện màn hình, lăn chuột khi đang kéo thả.
+
+## Ghi chú
+
+Logo Hi-Res Audio là nhãn hiệu của Japan Audio Society. foobar2000 và các plugin thuộc về tác giả của chúng. Dự án này không liên kết với các bên đó.
