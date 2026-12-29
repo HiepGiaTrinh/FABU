@@ -1,2 +1,15 @@
 Thumbs.db
 desktop.ini
+
+# Dữ liệu riêng của từng người, giao diện tự tạo khi chạy: không đưa lên đây
+hiep-streaming/covers/
+hiep-streaming/lyrics/
+hiep-streaming/plays/
+hiep-streaming/thumbs/
+hiep-streaming/favorites.json
+hiep-streaming/looks.json
+hiep-streaming/lyrics-timing.json
+hiep-streaming/screens.json
+hiep-streaming/build.txt
+hiep-streaming/look-*.jpg
+hiep-streaming/*.dll

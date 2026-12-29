@@ -10,7 +10,7 @@ include('playerbar.js');
     HS.artKeep = 128; HS.frame.use('bar');
     const c = new PlayerBar();
     HS.host.start([c], (w, h, x, y) => c.setBounds(x, y, w, h), T.rail);
-    HS.menuRemote = true; window.DlgCode = 4;
+    HS.sleep.owner = true; HS.menuRemote = true; window.DlgCode = 4;
     HS.lockSize({ MinHeight: 84, MaxHeight: 84 }); HS.fadeAt = [0.5, 0.5];
     HS.watchScreen(true);
 })();

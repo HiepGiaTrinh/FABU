@@ -99,6 +99,7 @@ class PlayerBar extends Component {
         const ow = S(84), oh = S(28);
         if (HS.out.known && qr - from >= ow) { b.output = { x: qr - ow, y: Y + Math.floor((H - oh) / 2), w: ow, h: oh }; qr -= ow + S(12); }
         if (qr - from >= S(34)) { b.queue = { x: qr - S(34), y: Y + Math.floor((H - S(34)) / 2), w: S(34), h: S(34) }; qr -= S(34) + S(8); }
+        if (HS.sleep.on && qr - from >= S(34)) { b.sleep = { x: qr - S(34), y: Y + Math.floor((H - S(34)) / 2), w: S(34), h: S(34) }; qr -= S(34) + S(8); }      // chi hien khi dang hen gio
         this.qualBox = qr - from >= S(120) ? { x: from, y: rowY, w: qr - from, h: iconW } : null;
 
         this.box = b;
@@ -161,6 +162,7 @@ class PlayerBar extends Component {
             const o = b.queue, n = this.queued; icon(gr, ICON.queue, 16, this.queueOn ? T.accent : this.hot === 'queue' ? T.text : T.sub, o.x, o.y, o.w, o.h);
             if (n) { const s = n > 99 ? '99+' : String(n), f = TYPE.badge(), w = Math.max(S(16), Math.ceil(gr.CalcTextWidth(s, f)) + S(8)), x = o.x + o.w - S(14), y = o.y - S(1); roundRect(gr, x, y, w, S(16), S(8), T.accent); text(gr, s, f, T.onAccent, x, y, w, S(16), DT.C); }
         }
+        if (b.sleep) { const o = b.sleep; icon(gr, ICON.moon, 16, this.hot === 'sleep' ? mix(T.accent, WHITE, 0.25) : T.accent, o.x, o.y, o.w, o.h); }
         if (b.volIcon) {
             const v = this.volPos();
             this.drawIcon(gr, 'volIcon', v <= 0 ? ICON.mute : v < 0.34 ? ICON.volumeLow : v < 0.67 ? ICON.volumeMid : ICON.volume, 16);
@@ -236,7 +238,7 @@ class PlayerBar extends Component {
 
     // ---------- Chuot ----------
     at(x, y) {
-        const b = this.box, names = ['shuffle', 'prev', 'play', 'next', 'repeat', 'seek', 'output', 'queue', 'volIcon', 'vol', 'fav', 'left'];
+        const b = this.box, names = ['shuffle', 'prev', 'play', 'next', 'repeat', 'seek', 'output', 'queue', 'sleep', 'volIcon', 'vol', 'fav', 'left'];
         for (let i = 0; i < names.length; i++) {
             const n = names[i];
             // Thanh tua: vung bam cao hon vach de de trung
@@ -263,6 +265,7 @@ class PlayerBar extends Component {
             case 'play': return fb.IsPlaying && !fb.IsPaused ? 'Pause' : 'Play';
             case 'output': return HS.out.label() === 'ASIO' ? 'Playing through ' + HS.out.name(HS.out.now) + '. Click to share with other apps' : HS.out.excl ? 'Only foobar2000 plays on ' + HS.out.name(HS.out.now) + '. Click to share it' : 'Other apps can play too. Click for exclusive';
             case 'queue': return this.queueOn ? 'Hide the queue' : this.queued ? 'Queue, ' + HS.tracks(this.queued) : 'Queue and up next';
+            case 'sleep': return HS.sleep.on ? HS.sleep.tip() : '';
             case 'volIcon': return fb.Volume <= -100 ? 'Unmute' : 'Mute';
         }
         return '';
@@ -324,6 +327,7 @@ class PlayerBar extends Component {
             case 'repeat': plman.PlaybackOrder = o === ORDER.repeatAll ? ORDER.repeatOne : o === ORDER.repeatOne ? ORDER.normal : ORDER.repeatAll; break;
             case 'output': { const o = this.box.output; HS.out.toggle(o.x, o.y); break; }
             case 'queue': window.NotifyOthers('hs_queue', ''); break;
+            case 'sleep': { const o = this.box.sleep; HS.popup(o.x, o.y, HS.sleep.items()); break; }
             case 'volIcon': this.toggleMute(); break;
             case 'left': HS.locate(); break;
             case 'fav': HS.fav.flip(HS.now.handle); break;
@@ -331,7 +335,7 @@ class PlayerBar extends Component {
     }
     /** Phim tat bam o bat ky khung nao. */
     act(id) {
-        if (id === 'up' || id === 'down') this.nudge(id === 'up' ? 1 : -1); else if (id === 'fwd' || id === 'back') { if (fb.IsPlaying) this.seekTo(this.elapsed() + (id === 'fwd' ? 10 : -10)); }
+        if (id === 'up' || id === 'down') this.nudge(id === 'up' ? 1 : -1); else if (id === 'fwd' || id === 'back') { if (fb.IsPlaying) this.seekTo(this.elapsed() + (id === 'fwd' ? HS.keys.skip : -HS.keys.skip)); }
         else this.click(id === 'mute' ? 'volIcon' : id);
     }
     nudge(step) { fb.Volume = volToDb(Math.min(1, Math.max(0, Math.round((dbToVol(fb.Volume) + step * 0.04) * 1000) / 1000))); if (fb.Volume > -100) this.lastDb = fb.Volume; this.repaint(); }
@@ -357,7 +361,7 @@ class PlayerBar extends Component {
     rightUp(x, y) {
         const id = this.at(x, y);
         this.showTip('');
-        if (id === 'shuffle' || id === 'repeat') this.orderMenu(x, y); else if (id === 'output') HS.popup(x, y, HS.out.items()); else this.trackMenu(x, y);
+        if (id === 'shuffle' || id === 'repeat') this.orderMenu(x, y); else if (id === 'output') HS.popup(x, y, HS.out.items()); else if (id === 'sleep') HS.popup(x, y, HS.sleep.items()); else this.trackMenu(x, y);
         this.repaint();
     }
     orderMenu(x, y) {
@@ -365,7 +369,7 @@ class PlayerBar extends Component {
     }
     trackMenu(x, y) {
         const h = fb.IsPlaying ? fb.GetNowPlaying() : null;
-        const own = [{ t: 'Stop', off: !fb.IsPlaying, f: () => fb.Stop() }, { t: 'Stop after current', on: fb.StopAfterCurrent, f: () => { fb.StopAfterCurrent = !fb.StopAfterCurrent; } }];
+        const own = [{ t: 'Stop', off: !fb.IsPlaying, f: () => fb.Stop() }, { t: 'Stop after current', on: fb.StopAfterCurrent, f: () => { fb.StopAfterCurrent = !fb.StopAfterCurrent; } }, { t: 'Sleep timer', hint: HS.sleep.label(), sub: HS.sleep.items() }];
         HS.popup(x, y, own.concat(h ? ['-', { t: 'Go to playing track', f: HS.locate }, '-'].concat(HS.trackMenu(x, y, HS.oneItem(h), m => m.InitNowPlaying())) : []));
     }
 
@@ -403,6 +407,7 @@ class PlayerBar extends Component {
                 if (fb.Volume > -100 && !this.drag) this.lastDb = fb.Volume;
                 this.repaint(); break;
             case 'order': this.repaint(); break;
+            case 'sleep': this.layout(); this.repaint(); break;
             case 'act': this.act(a); break;
             case 'output': this.layout(); this.repaint(); break;
         }

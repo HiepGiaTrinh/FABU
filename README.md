@@ -37,22 +37,24 @@ Không cần cài: OpenLyrics, Columns UI, Spider Monkey Panel, plugin visualize
 
 ## Cài giao diện
 
-1. Sao lưu trước: *File > Preferences > Display > Default User Interface > Export theme...*
-2. Cài các plugin bắt buộc ở trên và bật `pref.script.expose`.
-3. Tắt foobar2000.
-4. Bấm **Code > Download ZIP** ở trang này rồi giải nén.
-5. Nhấn Windows + R, gõ `%APPDATA%\foobar2000-v2` rồi Enter. Bản portable: mở thư mục `profile` cạnh `foobar2000.exe`.
-6. Chép cả thư mục `hiep-streaming` vào đó. Kết quả đúng là `foobar2000-v2\hiep-streaming\common.js`.
-7. Mở foobar2000 > *File > Preferences > Display > Default User Interface > Import theme...* > chọn `Hiep Streaming.fth`.
-8. Khởi động lại foobar2000.
+1. Cài các plugin bắt buộc ở trên và bật `pref.script.expose`.
+2. Sao lưu bố cục đang dùng: *File > Preferences > Display > Default User Interface > Export theme...*
+3. Bấm **Code > Download ZIP** ở trang này rồi **giải nén ra**.
+4. Tắt foobar2000, rồi bấm đúp **`install.bat`**. File này tự tìm `%APPDATA%\foobar2000-v2`, chép thư mục `hiep-streaming` vào đó và báo plugin nào còn thiếu. Bản portable: kéo thư mục foobar2000 thả lên `install.bat`.
+5. Mở foobar2000 > *File > Preferences > Display > Default User Interface > Import theme...* > chọn `Hiep Streaming.fth`.
+6. Khởi động lại foobar2000.
+
+`install.bat` chỉ chạy `install.ps1` nằm cạnh nó: không tải gì về, không cần quyền Administrator, không xoá file nào.
+
+**Chép tay** (nếu không muốn chạy script): thay bước 4 bằng cách nhấn Windows + R, gõ `%APPDATA%\foobar2000-v2`, Enter, rồi chép cả thư mục `hiep-streaming` vào đó. Kết quả đúng là `foobar2000-v2\hiep-streaming\common.js`.
 
 Thêm nhạc: *File > Preferences > Media Library > Add...*
 
-**Cập nhật bản mới:** tắt foobar2000 rồi chép đè thư mục `hiep-streaming`. Đừng xoá thư mục cũ, vì bìa đã chọn, chỉnh giờ lời nhạc, danh sách yêu thích và số liệu Stats nằm trong đó.
+**Cập nhật bản mới:** tắt foobar2000 rồi chạy lại `install.bat` của bản mới (hoặc chép đè thư mục `hiep-streaming`), không cần import lại theme. Đừng xoá thư mục cũ, vì bìa đã chọn, chỉnh giờ lời nhạc, danh sách yêu thích và số liệu Stats nằm trong đó.
 
 ## Tính năng
 
-- **Màu theo bìa album** cho cả cửa sổ, có nhiều kiểu khung (Frames).
+- **Màu theo bìa album** cho cả cửa sổ, khung kính bật tắt được.
 - **Lời nhạc** chạy theo bài, có bản lớn giữa màn hình, chỉnh nhanh chậm và cỡ chữ cho từng bài. Không có lời thì tự tìm thêm ở LRCLIB và lyrics.ovh. Vẫn không ra thì có cửa sổ **Find lyrics**: sửa tên bài, xem trước từng bản rồi chọn, mở LyricFind hoặc Google trong trình duyệt, dán lời vừa chép.
 - **Hàng đợi**: kéo thả để xếp, kéo sang trái để bỏ, *Play next from here*, giữ đúng thứ tự khi phát ngẫu nhiên.
 - **Artists, Albums** dạng lưới, logo Hi-Res cho album từ 24 bit.
@@ -63,11 +65,12 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 
 ## Dùng nhanh
 
-- Nút ba gạch góc trên trái: cỡ chữ, khung kính, toàn màn hình, đầu ra âm thanh, phím tắt. Menu gốc của foobar2000 nằm ở mục *foobar2000 menu*.
+- Nút ba gạch góc trên trái: cỡ chữ, khung kính, toàn màn hình, đầu ra âm thanh, hẹn giờ tắt nhạc, phím tắt. Menu gốc của foobar2000 nằm ở mục *foobar2000 menu*.
 - Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
 - Chuột phải vào bài hát: thêm vào hàng đợi, tìm bìa khác, xem thông tin.
 - Phím tắt mặc định: phím cách phát / tạm dừng, Ctrl+Phải / Ctrl+Trái chuyển bài, Shift+Phải / Shift+Trái tua 10 giây, Ctrl+Lên / Ctrl+Xuống chỉnh âm lượng, Ctrl+M tắt tiếng, Ctrl + / Ctrl - tăng giảm cỡ chữ (Ctrl+0 về mặc định), F11 toàn màn hình.
-- Đổi phím theo ý mình: nút ba gạch > *Keyboard shortcuts*, bấm vào một dòng rồi bấm phím mới.
+- Đổi phím theo ý mình: nút ba gạch > *Keyboard shortcuts*, bấm vào một dòng rồi bấm phím mới. Phím mũi tên dùng được mà không cần giữ Ctrl. Dòng *Skip length* chỉnh số giây tua mỗi lần (1 đến 600): bấm − / +, hoặc bấm vào dòng đó để gõ số.
+- Hẹn giờ tắt nhạc: nút ba gạch > *Sleep timer*, chọn 15 đến 90 phút hoặc hết bài đang phát. Khi đang hẹn, thanh phát có hình trăng: rê chuột để xem còn bao lâu, bấm để đổi.
 - Bấm vào ảnh bìa lớn: xem ảnh to. Bìa có nhiều mặt thì cuộn chuột trên bìa hoặc bấm chấm trắng bên dưới để đổi mặt.
 
 ## Nếu bị lỗi

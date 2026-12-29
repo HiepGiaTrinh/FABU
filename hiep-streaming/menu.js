@@ -2,12 +2,12 @@
 /**
  * Menu chuot phai tu ve: chu to bang phan con lai cua giao dien (menu cua Windows khong doi duoc co chu).
  * Muc: { t: nhan, f: ham, off: mo di, on: co dau chon, sub: [muc], hint: chu phu, note: chi de doc, danger: mau do, dot: cham mau, ic: icon dau dong,
- *   sw: cong tac tat/bat, step: { v: gia tri, wide: moi gia tri co the co, less, more: ham hoac false } } hoac '-' (vach ngan).
+ *   sw: cong tac tat/bat, step: { v: gia tri, wide: moi gia tri co the co, less, more: ham hoac false, ask: bam vao dong thi hoi gia tri } } hoac '-' (vach ngan).
  * HS.popup(x, y, muc, done): done chay khi menu dong, truoc f.
  * Menu dang cay (show co make, ham tra ve danh sach muc): muc con mo ngay duoi dong vua bam, chon mot tuy chon thi menu van mo va danh sach duoc doc lai. Muc keep, hoac nam trong nhom co dau chon, la tuy chon; con lai la lenh, bam thi dong.
  */
 const MN = HS.sized({ CHECK: '\uE73E', MORE: '\uE76C', BACK: '\uE76B', RED: RGB(255, 128, 118), GLASS: 212,
-    IC: { text: '\uE8E9', frames: '\uE81E', full: '\uE740', sound: '\uE7F5', rate: '\uEC4A', keys: '\uE765', dr: '\uE9D9', cover: '\uE8B9', menu: '\uE700', prefs: '\uE713' } }, () => ({ ROW: S(38), SEP: S(11), PAD: S(6), MIN: S(210), MAX: S(380), R: S(12), DEEP: S(16), WIDE: S(316), BTN: S(28) }));
+    IC: { text: '\uE8E9', frames: '\uE81E', full: '\uE740', sound: '\uE7F5', rate: '\uEC4A', keys: '\uE765', dr: '\uE9D9', cover: '\uE8B9', menu: '\uE700', prefs: '\uE713', sleep: '\uE708' } }, () => ({ ROW: S(38), SEP: S(11), PAD: S(6), MIN: S(210), MAX: S(380), R: S(12), DEEP: S(16), WIDE: S(316), BTN: S(28) }));
 const mnTidy = a => a.filter(Boolean).filter((it, i, l) => it !== '-' || (i > 0 && i < l.length - 1 && l[i - 1] !== '-'));
 
 class PopupMenu extends Component {
@@ -61,7 +61,7 @@ class PopupMenu extends Component {
         const end = this.tops[e - 1] + MN.ROW + MN.PAD - this.box.h; this.off = Math.min(this.max, Math.max(this.off, Math.min(end, this.tops[i] - MN.PAD))); this.repaint();
     }
     event(name) {
-        if (!this.open) return; if (name === 'fps' || name === 'output') this.fresh(true);
+        if (!this.open) return; if (name === 'fps' || name === 'output' || name === 'sleep') this.fresh(true);
         else if (name === 'frame') { this.shoot(); this.pane(); } else if (name === 'now') { this.glassAt = ''; this.pane(); }      // doi khung thi chup lai; doi bai thi chi pha lai mau
     }
     pop() { if (this.stack.length > 1) { HS.menuShut = HS.clock(); this.stack.pop(); this.off = 0; this.hot = -1; this.place(); window.Repaint(); } }
@@ -111,7 +111,7 @@ class PopupMenu extends Component {
     run(i, part) {
         if (!this.usable(i)) return;
         const r = this.rows[i];
-        if (r.step) { const g = part < 0 ? r.step.less : part > 0 ? r.step.more : null; if (g) { g(); this.fresh(true); } else this.repaint(); return; }
+        if (r.step) { const g = part < 0 ? r.step.less : part > 0 ? r.step.more : null; if (g) { g(); this.fresh(true); } else if (!part && r.step.ask) { this.close(); setTimeout(r.step.ask, 0); } else this.repaint(); return; }
         if (r.back) this.pop(); else if (r.sub) { if (this.make) this.toggle(i); else this.push(r.t, r.sub); }
         else if (this.make && r.keep) { if (r.f) r.f(); this.fresh(true); }
         else { this.close(); if (r.f) r.f(); }
@@ -156,7 +156,7 @@ class PopupMenu extends Component {
             if (y + h <= b.y || y >= end) continue;
             if (r === '-') { gr.FillSolidRect(b.x + S(14), y + Math.floor(h / 2), b.w - S(28), o, white(26)); continue; }
             if (r.deep) gr.FillSolidRect(b.x + S(6), y, b.w - S(12), h, RGBA(0, 0, 0, 34 * Math.min(2, r.deep)));      // muc con nam tren nen tram hon
-            if (i === this.hot && this.usable(i) && !r.step) roundRect(gr, b.x + MN.PAD, y, b.w - 2 * MN.PAD, h, S(8), white(i === this.downAt ? 18 : 30));
+            if (i === this.hot && this.usable(i) && (!r.step || (r.step.ask && !this.part))) roundRect(gr, b.x + MN.PAD, y, b.w - 2 * MN.PAD, h, S(8), white(i === this.downAt ? 18 : 30));
             const c = r.off ? mix(bg, T.text, 0.35) : r.danger ? MN.RED : T.text; let x = b.x + S(18) + (r.deep || 0) * MN.DEEP, right = b.x + b.w - S(18);
             if (r.back) { icon(gr, MN.BACK, 11, faint, x - S(4), y, S(20), h); x += S(26); }
             else if (this.tick) { if (r.ic) icon(gr, r.ic, 15, r.wide ? T.accent : faint, x - S(4), y, S(20), h); else if (r.on) icon(gr, MN.CHECK, 14, T.accent, x - S(4), y, S(20), h); x += r.ic ? S(28) : S(26); }
@@ -304,6 +304,7 @@ HS.mainItems = function () {
         { t: 'Glass frames', ic: MN.IC.frames, sw: HS.frame.mode !== 'off', f: () => { const m = HS.frame.mode === 'off' ? 'glass' : 'off'; window.NotifyOthers('hs_frame', m); HS.frame.set(m); } },
         { t: 'Full screen', ic: MN.IC.full, hint: HS.keys.label('full'), sw: !!(fb.Window && fb.Window.Fullscreen), f: () => HS.fullScreen() },
         '-', { t: 'Sound output', ic: MN.IC.sound, hint: HS.out.known ? HS.out.label() : '', sub: out },
+        { t: 'Sleep timer', ic: MN.IC.sleep, hint: HS.sleep.label(), sub: HS.sleep.items() },
         { t: 'Frame rate', ic: MN.IC.rate, hint: !HS.steady ? '' : HS.auto ? 'Auto' : HS.fps + ' fps', sub: !HS.steady ? HS.fpsHelp() : HS.FPS.map(z => ({ t: z[1], on: z[0] === (HS.auto ? 'auto' : HS.fps), hint: HS.auto && z[0] === 'auto' ? HS.fps + ' fps now' : '', f: () => { window.NotifyOthers('hs_fps', z[0]); HS.setFps(z[0]); } })) },
         { t: 'Keyboard shortcuts', ic: MN.IC.keys, sub: HS.keys.items() },
         '-', { t: 'Measure DR on click', ic: MN.IC.dr, sw: dr, f: () => { window.SetProperty('HS.Tu do DR', !dr); window.NotifyOthers('hs_autodr', !dr); } },

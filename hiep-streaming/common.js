@@ -255,7 +255,7 @@ const ICON = {
     search: '\uE721', clear: '\uE711', add: '\uE710', minus: '\uE738', more: '\uE712', back: '\uE72B',
     music: '\uE8D6', album: '\uE93C', playlist: '\uE142', library: '\uE8F1', settings: '\uE713',
     menu: '\uE700', winMin: '\uE921', winMax: '\uE922', winRestore: '\uE923', winClose: '\uE8BB', info: '\uE946',
-    expand: '\uE740', prevPage: '\uE76B', nextPage: '\uE76C', chevronDown: '\uE70D', chevronUp: '\uE70E', queue: '\uE90B', artist: '\uE77B', trash: '\uE74D', heart: '\uEB51', heartFull: '\uEB52', locate: '\uE81D', chart: '\uE9D2'
+    expand: '\uE740', prevPage: '\uE76B', nextPage: '\uE76C', chevronDown: '\uE70D', chevronUp: '\uE70E', queue: '\uE90B', artist: '\uE77B', trash: '\uE74D', heart: '\uEB51', heartFull: '\uEB52', locate: '\uE81D', moon: '\uE708', chart: '\uE9D2'
 };
 
 // ---------- Ve ----------
@@ -667,7 +667,8 @@ function on_notify_data(name, info) {
     if (name === 'hs_queueon') { HS.host.emit('queueon', !!info); return; }
     if (name === 'hs_fpsnow') { if (HS.auto) HS.useFps(+info || 90); return; }
     if (name === 'hs_zoom') { HS.setZoom(+info); return; }
-    if (name === 'hs_keys') { HS.keys.use(String(info)); return; }
+    if (name === 'hs_keys') { HS.keys.use(String(info)); window.SetProperty(HS.keys.PROP, HS.keys.text()); return; }      // khung nao cung tu nho, khoi dong lai van con
+    if (name === 'hs_sleep') { HS.sleep.learn(info); return; }
     if (name === 'hs_act') { HS.host.emit('act', String(info)); return; }
     if (name === 'hs_text') { HS.setText(String(info)); return; }
     if (name === 'hs_frame') { HS.frame.set(String(info)); return; }
@@ -1119,26 +1120,36 @@ HS.fullScreen = function () { try { if (fb.Window) fb.Window.Fullscreen = !fb.Wi
  * Viec nao khong lam duoc ngay tai khung dang giu ban phim thi thanh phat lam ho (hs_act). ACTS: [ma, ten, phim mac dinh, giu phim thi lap lai].
  */
 HS.keys = {
-    CTRL: 256, SHIFT: 512, PROP: 'HS.Phim tat', wait: '', msg: '', held: 0, own: {},
+    CTRL: 256, SHIFT: 512, PROP: 'HS.Phim tat', wait: '', msg: '', held: 0, own: {}, skip: 10,      // skip: moi lan bam tua bao nhieu giay, 1 den 600
     ACTS: [['play', 'Play or pause', 0x20], ['next', 'Next track', 0x127], ['prev', 'Previous track', 0x125], ['fwd', 'Skip ahead 10 s', 0x227, true], ['back', 'Skip back 10 s', 0x225, true], ['up', 'Volume up', 0x126, true], ['down', 'Volume down', 0x128, true], ['mute', 'Mute', 0x14D],
         ['shuffle', 'Shuffle', 0], ['repeat', 'Repeat', 0], ['fav', 'Add to Favorites', 0], ['queue', 'Show the queue', 0], ['full', 'Full screen', 0x7A], ['bigger', 'Larger text', 0x1BB], ['smaller', 'Smaller text', 0x1BD], ['normal', 'Default text size', 0x130]],
     NAMES: { 0x13: 'Pause', 0x20: 'Space', 0x21: 'Page Up', 0x22: 'Page Down', 0x23: 'End', 0x24: 'Home', 0x25: 'Left', 0x26: 'Up', 0x27: 'Right', 0x28: 'Down', 0x2D: 'Insert', 0xBA: ';', 0xBB: '+', 0xBC: ',', 0xBD: '-', 0xBE: '.', 0xBF: '/', 0xC0: '`', 0xDB: '[', 0xDC: '\\', 0xDD: ']', 0xDE: '\'' },
+    /** Ten viec, dung voi so giay tua dang chon. */
+    title(a) { return a[1].replace('10 s', this.skip + ' s'); },
     /** Phim dang dung cho mot viec. */
     of(id) { return this.own[id] !== undefined ? this.own[id] : this.ACTS.find(a => a[0] === id)[2]; },
     /** So cua phim vua bam. Phim + - o ban phim so tinh nhu phim + - thuong. */
     code(vk) { return (vk === 0x6B ? 0xBB : vk === 0x6D ? 0xBD : vk) + (utils.IsKeyPressed(0x11) ? this.CTRL : 0) + (utils.IsKeyPressed(0x10) ? this.SHIFT : 0); },
     label(id) { return this.name(this.of(id)); },
     name(k) { const v = k & 255, s = v >= 0x70 && v <= 0x87 ? 'F' + (v - 0x6F) : (v >= 0x30 && v <= 0x39) || (v >= 0x41 && v <= 0x5A) ? String.fromCharCode(v) : v >= 0x60 && v <= 0x69 ? 'Num ' + (v - 0x60) : this.NAMES[v] || ''; return s && (k & this.CTRL ? 'Ctrl+' : '') + (k & this.SHIFT ? 'Shift+' : '') + s; },
-    /** Vi sao khong dat duoc phim nay; rong la dat duoc. Phim tran danh cho go tim nhanh va di trong danh sach. */
+    /** Vi sao khong dat duoc phim nay; rong la dat duoc. Chu tran danh cho go tim nhanh. Mui ten tran thi duoc: dat roi thi no la phim tat, thoi di trong danh sach. */
     bar(k) {
-        const v = k & 255; if (!this.name(k)) return 'That key can’t be used'; if (v >= 0x70 && v <= 0x87) return '';
+        const v = k & 255; if (!this.name(k)) return 'That key can’t be used'; if ((v >= 0x70 && v <= 0x87) || (v >= 0x25 && v <= 0x28)) return '';
         if (k & this.CTRL) return [0x41, 0x59, 0x5A].indexOf(v) >= 0 ? this.name(k) + ' is used for editing' : '';
-        if (k & this.SHIFT ? v === 0x20 || v === 0x2D || v === 0x25 || v === 0x27 : v === 0x20 || v === 0x2D || v === 0x13) return ''; return 'Hold Ctrl with that key';
+        if (k & this.SHIFT ? v === 0x20 || v === 0x2D : v === 0x20 || v === 0x2D || v === 0x13) return ''; return 'Hold Ctrl with that key';
     },
-    use(json) { let o = {}; try { o = JSON.parse(json) || {}; } catch (e) { } this.own = {}; this.ACTS.forEach(a => { const v = o[a[0]]; if (Number.isInteger(v) && (v === 0 || (v > 0 && !this.bar(v)))) this.own[a[0]] = v; }); },
-    save() { const s = JSON.stringify(this.own); window.SetProperty(this.PROP, s); window.NotifyOthers('hs_keys', s); },
+    use(json) { let o = {}; try { o = JSON.parse(json) || {}; } catch (e) { } this.own = {}; this.skip = Number.isInteger(o.skip) && o.skip >= 1 && o.skip <= 600 ? o.skip : 10; this.ACTS.forEach(a => { const v = o[a[0]]; if (Number.isInteger(v) && (v === 0 || (v > 0 && !this.bar(v)))) this.own[a[0]] = v; }); },
+    text() { return JSON.stringify(this.skip !== 10 ? Object.assign({ skip: this.skip }, this.own) : this.own); },
+    save() { const s = this.text(); window.SetProperty(this.PROP, s); window.NotifyOthers('hs_keys', s); },
     set(id, k) { const def = this.ACTS.find(a => a[0] === id)[2]; if (k === def) delete this.own[id]; else this.own[id] = k; },
-    reset() { this.own = {}; this.msg = 'Back to the default keys'; this.stop(); this.save(); },
+    setSkip(n) { this.skip = Math.max(1, Math.min(600, Math.round(n))); this.save(); },
+    /** Go so giay tuy y. */
+    askSkip() {
+        let s = ''; try { s = utils.InputBox(window.ID, 'Seconds to skip, 1 to 600', 'Skip length', String(this.skip), true); } catch (e) { return; }
+        const n = parseFloat(String(s).replace(',', '.')); if (!(n >= 0.5 && n <= 600)) { if (String(s).trim()) HS.say('Type a number from 1 to 600'); return; }
+        this.setSkip(n); HS.say('Skip length: ' + this.skip + ' s');
+    },
+    reset() { this.own = {}; this.skip = 10; this.msg = 'Back to the default keys'; this.stop(); this.save(); },
     // ---------- Doi phim ----------
     filter(on) { try { if (window.SetShortcutFilter) window.SetShortcutFilter(on, !on); } catch (e) { } },
     grab(id) { this.wait = this.wait === id ? '' : id; this.msg = ''; this.filter(!!this.wait); },
@@ -1148,12 +1159,12 @@ HS.keys = {
         if ([0x10, 0x11, 0x12, 0x14, 0x5B, 0x5C, 0x90, 0xE5, 0xE7].indexOf(vk) >= 0) return; const id = this.wait, k = this.code(vk);
         if (vk === 0x1B) { this.stop(); return; } if (vk === 0x08 || vk === 0x2E) { this.set(id, 0); this.stop(); this.save(); return; }
         this.msg = this.bar(k); if (this.msg) return;
-        const twin = this.ACTS.find(a => a[0] !== id && this.of(a[0]) === k); if (twin) { this.set(twin[0], 0); this.msg = 'Taken from “' + twin[1] + '”'; }
+        const twin = this.ACTS.find(a => a[0] !== id && this.of(a[0]) === k); if (twin) { this.set(twin[0], 0); this.msg = 'Taken from “' + this.title(twin) + '”'; }
         this.set(id, k); this.stop(); this.save(); this.hold(vk);
     },
     items() {
-        const w = this.wait; return this.ACTS.map(a => ({ t: a[1], hint: w === a[0] ? 'Press a key' : this.label(a[0]) || 'Not set', keep: true, f: () => this.grab(a[0]) }))
-            .concat([{ t: this.msg || (w ? 'Esc cancels, Delete clears' : 'Click one to change its key'), note: true }, { t: 'Reset to defaults', off: !Object.keys(this.own).length, keep: true, f: () => this.reset() }]);
+        const w = this.wait; return this.ACTS.map(a => ({ t: this.title(a), hint: w === a[0] ? 'Press a key' : this.label(a[0]) || 'Not set', keep: true, f: () => this.grab(a[0]) }))
+            .concat([{ t: 'Skip length', step: { v: this.skip + ' s', wide: ['600 s'], less: this.skip > 1 && (() => this.setSkip(this.skip - 1)), more: this.skip < 600 && (() => this.setSkip(this.skip + 1)), ask: () => this.askSkip() } }, { t: this.msg || (w ? 'Esc cancels, Delete clears' : 'Click one to change its key'), note: true }, { t: 'Reset to defaults', off: !Object.keys(this.own).length && this.skip === 10, keep: true, f: () => this.reset() }]);
     },
     // ---------- Bam phim ----------
     hold(vk) { if (this.held) clearInterval(this.held); this.heldKey = vk; this.held = setInterval(() => { if (!utils.IsKeyPressed(vk)) { clearInterval(this.held); this.held = this.heldKey = 0; } }, 40); },
@@ -1161,12 +1172,43 @@ HS.keys = {
     press(vk, f) {
         const k = this.code(vk), hit = c => this.ACTS.find(q => this.of(q[0]) === c), a = hit(k) || (k === 0x3BB ? hit(0x1BB) : undefined);      // Ctrl+Shift+= cung la Ctrl +
         if (!a || (HS.menuBox && HS.menuBox.open) || utils.IsKeyPressed(0x12)) return false; if (f && f.typing && !(vk >= 0x70 && vk <= 0x87)) return false; if (vk === 0x20 && k === vk && f && f.ahead && f.ahead.text) return false;
+        if (vk >= 0x25 && vk <= 0x28 && k === vk && f && f.h1) return false;      // cua so tim loi, tim bia dang mo: mui ten chon ket qua o do
         if (!a[3]) { if (this.held && this.heldKey === vk) return true; this.hold(vk); }
         if (a[0] === 'play') fb.PlayOrPause(); else if (a[0] === 'full') HS.fullScreen(); else if (a[0] === 'bigger' || a[0] === 'smaller' || a[0] === 'normal') HS.stepZoom(a[0] === 'bigger' ? 1 : a[0] === 'smaller' ? -1 : 0); else if (a[0] === 'queue') { HS.host.emit('queueview'); window.NotifyOthers('hs_queue', ''); } else { HS.host.emit('act', a[0]); window.NotifyOthers('hs_act', a[0]); }
         return true;
     }
 };
 HS.keys.use(window.GetProperty(HS.keys.PROP, '{}'));
+
+/**
+ * Hen gio tat nhac. at: luc tat (Date.now), 0 la khong hen; pick: so phut da chon. "After this track" dung thang co san cua foobar2000 (fb.StopAfterCurrent).
+ * Moi khung deu biet gio hen de hien; chi thanh phat (owner) dem gio va tat. Khoi dong lai foobar2000 thi het hen.
+ */
+HS.sleep = {
+    MINS: [15, 30, 45, 60, 90], at: 0, pick: 0, owner: false, timer: 0,
+    get on() { return !!this.at || !!fb.StopAfterCurrent; },
+    get left() { return Math.max(1, Math.ceil((this.at - Date.now()) / 60000)); },
+    label() { return this.at ? this.left + ' min left' : fb.StopAfterCurrent ? 'After this track' : 'Off'; },
+    tip() { return this.at ? 'Music stops in ' + this.left + ' min' : 'Music stops after this track'; },
+    tell() { window.NotifyOthers('hs_sleep', JSON.stringify([this.at, this.pick])); this.arm(); HS.host.emit('sleep'); },
+    /** Tin tu khung khac; rong: khung vua mo hoi gio hen. */
+    learn(s) { if (!s) { if (this.owner && this.at) this.tell(); return; } const a = JSON.parse(s); this.at = a[0]; this.pick = a[1]; this.arm(); HS.host.emit('sleep'); },
+    /** min: so phut, 0 thoi hen, -1 het bai dang phat. */
+    set(min) {
+        this.at = min > 0 ? Date.now() + min * 60000 : 0; this.pick = min > 0 ? min : 0; const last = min < 0; if (!!fb.StopAfterCurrent !== last) fb.StopAfterCurrent = last;
+        this.tell(); HS.say(min ? this.tip() : 'Sleep timer off');
+    },
+    arm() { clearTimeout(this.timer); this.timer = 0; if (this.owner && this.at) this.timer = setTimeout(() => this.check(), Math.max(0, Math.min(30000, this.at - Date.now()))); },
+    check() {
+        this.timer = 0; if (Date.now() < this.at) { this.arm(); return; }
+        this.at = this.pick = 0; this.tell(); if (fb.IsPlaying && !fb.IsPaused) fb.Stop();      // dang tam dung thi de yen, giu cho dang nghe
+    },
+    items() {
+        const m = this.at ? this.pick : fb.StopAfterCurrent ? -1 : 0;
+        return [{ t: 'Off', on: !m, f: () => this.set(0) }].concat(this.MINS.map(n => ({ t: n + ' minutes', on: m === n, f: () => this.set(n) })), [{ t: 'After this track', on: m === -1, off: !fb.IsPlaying, f: () => this.set(-1) }]);
+    }
+};
+function on_playlist_stop_after_current_changed() { HS.host.emit('sleep'); }
 function on_key_down(vk) {
     if (HS.pan.on) { HS.pan.stop(); if (vk === 0x1B) return; }
     if (vk === 0xA6 || vk === 0xA7) { HS.back(vk === 0xA6 ? -1 : 1); return; }      // phim Back / Forward

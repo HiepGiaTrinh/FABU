@@ -34,17 +34,19 @@ CÀI GIAO DIỆN
 -------------
 0. Sao lưu trước: File > Preferences > Display > Default User Interface
    > Export theme... để có thể quay lại giao diện cũ.
-1. Tắt foobar2000.
-2. Nhấn Windows + R, gõ dòng dưới đây rồi Enter:
+1. Giải nén cả file zip ra, rồi tắt foobar2000.
+2. Bấm đúp "install.bat": nó tự chép giao diện vào hồ sơ foobar2000 và báo
+   plugin nào còn thiếu. (Bản portable: kéo thư mục foobar2000 thả lên file đó.)
+3. Muốn tự chép tay thì thay bước 2 bằng cách này: nhấn Windows + R, gõ
       %APPDATA%\foobar2000-v2
-   (Bản portable: mở thư mục "profile" cạnh foobar2000.exe.)
-3. Chép cả thư mục "hiep-streaming" trong file zip vào đó.
+   rồi Enter, chép cả thư mục "hiep-streaming" vào đó.
    Phải ra đúng như sau:  foobar2000-v2\hiep-streaming\common.js
 4. Mở foobar2000 > File > Preferences > Display > Default User Interface
    > Import theme... > chọn file "Hiep Streaming.fth".
 5. Khởi động lại foobar2000.
 
-Cập nhật bản mới: tắt foobar2000 rồi chép đè thư mục "hiep-streaming".
+Cập nhật bản mới: tắt foobar2000 rồi chạy lại "install.bat" của bản mới,
+không cần import lại theme.
 Đừng xoá thư mục cũ: bìa đã chọn, yêu thích và Stats nằm trong đó.
 
 Thư viện nhạc: File > Preferences > Media Library > Add... thư mục nhạc.
@@ -59,7 +61,10 @@ DÙNG NHANH
   lưu trong hồ sơ foobar (hiep-streaming\plays), không gửi đi đâu.
 - F11: toàn màn hình. Phím cách: phát / tạm dừng. Ctrl + / Ctrl -: cỡ chữ.
   Đổi phím tắt ở nút ba gạch
-  > Keyboard shortcuts: bấm một dòng rồi bấm phím mới.
+  > Keyboard shortcuts: bấm một dòng rồi bấm phím mới. Mũi tên không cần Ctrl.
+  Dòng Skip length: số giây tua mỗi lần, bấm - / + hoặc bấm vào để gõ số.
+- Hẹn giờ tắt nhạc: nút ba gạch > Sleep timer. Đang hẹn thì thanh phát có hình
+  trăng, bấm vào để đổi.
 - Bìa có nhiều mặt: cuộn chuột trên bìa hoặc bấm chấm trắng bên dưới.
 - Không có lời nhạc: mở cửa sổ Find lyrics, sửa tên bài, xem trước rồi chọn;
   hoặc mở LyricFind / Google, chép lời rồi bấm Paste lyrics.
@@ -69,7 +74,8 @@ DÙNG NHANH
 
 NẾU BỊ LỖI
 ----------
-- Khung báo không tìm thấy file: thư mục "hiep-streaming" nằm sai chỗ (bước 3).
+- Khung báo không tìm thấy file: thư mục "hiep-streaming" nằm sai chỗ. Chạy lại
+  "install.bat" (bước 2).
 - Khung trống hoặc hiện "Missing component": chưa cài JSplitter bản x64.
 - Không có lời nhạc: chưa cài ESLyric hoặc chưa bật pref.script.expose.
 - Chữ mờ trên màn hình phóng to 125-150 %: chuột phải foobar2000.exe
