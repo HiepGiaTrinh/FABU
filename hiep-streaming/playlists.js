@@ -78,12 +78,15 @@ class PlaylistPane extends Component {
     _lead(p, i) { return this.covers ? S(46) : S(8) + (p.dot || i === HS.fav.pl ? S(20) : 0); }
     /** Hau het ten nam gon trong o rong cw; count: tinh ca so bai. */
     _fits(cw, count) { const n = this.lists.length; return this.lists.filter((p, i) => this._lead(p, i) + p.nameW + S(10) + (count ? p.labelW + S(10) : 0) <= cw).length >= n * 0.8; }
-    /** Hai cot khi hau het ten vua nua chieu ngang; ten dai nhieu thi mot cot. So bai nhuong cho cho ten. */
+    /** Hai cot khi hau het ten vua nua chieu ngang; ten dai nhieu thi mot cot. So bai nhuong cho cho ten. Khung keo rong thi them cot, toi da 6, moi cot it nhat S(170) va du cho ca so bai. */
     _cols() {
-        const cw = Math.floor((this.w - S(16) - S(6)) / 2); if (cw < S(110) || this.lists.length < 6) return 1;
+        const cw = this._wide(2); if (cw < S(110) || this.lists.length < 6) return 1;
+        for (let k = 6; k > 2; k--) if (this._wide(k) >= S(170) && this.lists.length >= k * 2 && this._fits(this._wide(k), true)) return k;
         return this._fits(cw, !this.covers) ? 2 : 1;
     }
-    _shape() { this.cols = this._cols(); this.tally = this.cols === 1 || this._fits(Math.floor((this.w - S(16) - S(6)) / 2), true); }
+    /** Be ngang mot cot khi chia k cot. */
+    _wide(k) { return Math.floor((this.w - S(16) - S(6) * (k - 1)) / k); }
+    _shape() { this.cols = this._cols(); this.tally = this.cols === 1 || this._fits(this._wide(this.cols), true); }
     /** Nen hang lot S(8) tu mep the, noi dung (bia, chu tieu de) canh S(16). */
     layout() {
         const x = this.x + S(16), w = Math.max(0, this.w - S(32));
@@ -102,14 +105,14 @@ class PlaylistPane extends Component {
         const top = this.pin ? ph + gap : 0, l = this.list = { x, y: y + top, w, h: room - top };
         this.scroll.set(rows ? rows * this.row + S(8) : 0, l.h, { x: this.x + this.w - S(12), y: l.y, w: S(14), h: l.h });      // thanh cuon nam trong le, khong cham nen hang
     }
-    get _cw() { return this.cols === 1 ? this.list.w : Math.floor((this.list.w - S(6)) / 2); }
+    get _cw() { return this.cols === 1 ? this.list.w : Math.floor((this.list.w - S(6) * (this.cols - 1)) / this.cols); }
     cell(i) {
         const c = i % this.cols, r = Math.floor(i / this.cols);
         return { x: this.list.x + c * (this._cw + S(6)), y: this.list.y + r * this.row - this.scroll.offset, w: this._cw, h: this.row };
     }
     /** O tai (x, y), khong gioi han so playlist. */
     _slotCell(x, y) {
-        const l = this.list, c = this.cols === 1 ? 0 : x >= l.x + this._cw + S(3) ? 1 : 0;
+        const l = this.list, c = Math.max(0, Math.min(this.cols - 1, Math.floor((x - l.x + S(3)) / (this._cw + S(6)))));
         return Math.max(0, Math.floor((y - l.y + this.scroll.offset) / this.row)) * this.cols + c;
     }
     at(x, y) {

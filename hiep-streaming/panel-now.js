@@ -38,6 +38,6 @@ include('winbuttons.js');
     };
     HS.host.start([link, now, specs, strip].concat(HS.chrome ? [win] : []), place, T.base);
     HS.useMenu(); window.DlgCode = 4;   // nhan ca phim mui ten, Enter
-    HS.lockSize({ MinWidth: 320, MaxWidth: 420, MinHeight: 120 }); HS.fadeAt = [0.5, 0];
+    HS.lockSize({ MinWidth: 320, MaxWidth: 4000, MinHeight: 120 }); HS.fadeAt = [0.5, 0];
     HS.watchScreen(false);
 })();
