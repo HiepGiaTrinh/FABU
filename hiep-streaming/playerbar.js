@@ -329,6 +329,12 @@ class PlayerBar extends Component {
             case 'fav': HS.fav.flip(HS.now.handle); break;
         }
     }
+    /** Phim tat bam o bat ky khung nao. */
+    act(id) {
+        if (id === 'up' || id === 'down') this.nudge(id === 'up' ? 1 : -1); else if (id === 'fwd' || id === 'back') { if (fb.IsPlaying) this.seekTo(this.elapsed() + (id === 'fwd' ? 10 : -10)); }
+        else this.click(id === 'mute' ? 'volIcon' : id);
+    }
+    nudge(step) { fb.Volume = volToDb(Math.min(1, Math.max(0, Math.round((dbToVol(fb.Volume) + step * 0.04) * 1000) / 1000))); if (fb.Volume > -100) this.lastDb = fb.Volume; this.repaint(); }
     toggleMute() {
         if (fb.Volume > -100) { this.lastDb = fb.Volume; fb.VolumeMute(); return; }
         if (this.lastDb !== null) { fb.Volume = this.lastDb; return; }
@@ -346,11 +352,7 @@ class PlayerBar extends Component {
         if (this.drag) return;
         const id = this.at(x, y);
         if (id === 'seek') this.seekTo(this.elapsed() + step * 5);
-        else if (id === 'vol' || id === 'volIcon') {
-            fb.Volume = volToDb(Math.min(1, Math.max(0, Math.round((dbToVol(fb.Volume) + step * 0.04) * 1000) / 1000)));
-            if (fb.Volume > -100) this.lastDb = fb.Volume;
-            this.repaint();
-        }
+        else if (id === 'vol' || id === 'volIcon') this.nudge(step);
     }
     rightUp(x, y) {
         const id = this.at(x, y);
@@ -401,6 +403,7 @@ class PlayerBar extends Component {
                 if (fb.Volume > -100 && !this.drag) this.lastDb = fb.Volume;
                 this.repaint(); break;
             case 'order': this.repaint(); break;
+            case 'act': this.act(a); break;
             case 'output': this.layout(); this.repaint(); break;
         }
         if (this.tip.Text && !this.drag) this.showTip(this.tipFor(this.hot));   // vd. 'Play' -> 'Pause' ngay sau khi bam

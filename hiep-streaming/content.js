@@ -673,12 +673,12 @@ class CtTrackList extends CtView {
         const full = c.slimW + c.favW + c.lenW;
         let nameW = full, subW = full;
         if (g.hr) {
-            // Cả album Hi-Res: logo và thông số đứng sau khối tên + nghệ sĩ, canh giữa theo bìa.
-            const f = TYPE.smallBold(), bw = HS.hiResWidth(), rate = g.hr === '24' ? '' : g.hr, rw = rate ? Math.ceil(gr.CalcTextWidth(rate, f)) + S(10) : 0;
-            const room = Math.max(0, full - bw - rw - S(16)), fit = (s, q) => Math.min(room, Math.ceil(gr.CalcTextWidth(s, q)) + S(2));
-            nameW = fit(g.name, TYPE.section()); subW = fit(sub, TYPE.small());
-            const bx = x + c.title + Math.max(nameW, subW) + S(16); HS.hiRes(gr, bx, y + S(10) + Math.round((s - HR.h) / 2));
-            text(gr, rate, f, T.gold, bx + bw + S(8), y + S(10), rw, s);
+            // Cả album Hi-Res: thông số hai dòng rồi tới logo, dóng thẳng mép phải cột thời lượng, đối xứng với bìa bên trái.
+            // Chỉ logo mang màu vàng, chữ theo đúng hai bậc của tên album và nghệ sĩ.
+            const [bits, khz] = g.hr.split('/'), one = bits + '-bit', two = khz ? khz + ' kHz' : '', lw = Math.ceil(Math.max(gr.CalcTextWidth(one, TYPE.smallBold()), gr.CalcTextWidth(two || ' ', TYPE.small()))) + S(4);
+            const q = S(28), rx = x + c.len + c.lenW - q, span = c.len + c.lenW - q - c.title, spec = span - lw - S(26) >= S(150), room = Math.max(0, span - S(16) - (spec ? lw + S(10) : 0));
+            nameW = subW = room; HS.hiRes(gr, rx, y + S(10) + Math.round((s - q) / 2), q);
+            if (spec) { const tx = rx - S(10) - lw; text(gr, one, TYPE.smallBold(), T.text, tx, two ? y + S(12) : y + S(10), lw, two ? S(20) : s, DT.R); if (two) text(gr, two, TYPE.small(), ctDim(bg), tx, y + S(32), lw, S(18), DT.R); }
         }
         text(gr, g.name, TYPE.section(), this.isAr && this.zone && this.zone.g === g ? ctAccentOn(bg) : T.text, x + c.title, y + S(9), nameW, S(24));
         text(gr, sub, TYPE.small(), ctDim(bg), x + c.title, y + S(34), subW, S(18));
@@ -712,7 +712,7 @@ class CtTrackList extends CtView {
         const img = face ? face.at(b.cov, S(8)) : ctCover(this.heroCache, this.heroKey(i), () => this.heroLeads(i), true);
         if (img !== undefined) this.heroImg = img;           // giữ bìa cũ tới khi bìa mới sẵn sàng
         HS.shadow(gr, x + b.cx, top + b.cy, b.cov, b.cov, S(8));
-        ctDrawCover(gr, this.heroImg, x + b.cx, top + b.cy, b.cov, S(8)); if (d.allHr) HS.hiResOn(gr, x + b.cx, top + b.cy, b.cov);
+        ctDrawCover(gr, this.heroImg, x + b.cx, top + b.cy, b.cov, S(8)); if (d.allHr) HS.hiResOn(gr, x + b.cx, top + b.cy, b.cov, 255, 0.18);
         if (this.isSub) {
             const k = b.back, c = hot === 'back' ? T.text : dim;
             if (hot === 'back') roundRect(gr, x + k.x, top + k.y, k.w, k.h, Math.floor(k.h / 2), RGBA(255, 255, 255, 24));
@@ -1190,6 +1190,8 @@ class CtAlbumGrid extends CtView {
     /** Số bìa giữ lại: luôn dư so với một màn hình để không tải đi tải lại. */
     get need() { return Math.max(40, Math.ceil(this.cols * (Math.ceil(this.h / this.rowH) + 4) * 1.6)); }
     get stale() { return !!this.covers && (this.covers.size !== this.size || this.covers.max < this.need); }
+    /** Chuyển hẳn sang trang khác thì bỏ bìa, khỏi giữ bộ nhớ. Không làm trong leave(): chuột rời khung cũng gọi leave() khi trang vẫn đang hiện. */
+    free() { clearTimeout(this.sizeTimer); clearTimeout(this.oldTimer); this.sizeTimer = this.oldTimer = 0; this.covers = this.old = null; }
     makeCovers() {
         const c = new CoverCache(this.size, this.rad(this.size), this.need, () => { if (this.covers === c) this.repaint(); });
         if (this.covers) {
@@ -1247,7 +1249,7 @@ class CtAlbumGrid extends CtView {
         const pk = a.pic || a.key; let img = ctCover(this.covers, pk, () => ctLeads(a), mayLoad);
         if (img === undefined && this.old) img = this.old.map.get(pk);
         ctDrawCover(gr, img, b.x, b.y, s, this.rad(s));
-        if (a.hires) HS.hiResOn(gr, b.x, b.y, s, hover ? Math.round(255 * Math.pow(1 - Math.min(1, Math.max(0, this.rise)), 3)) : 255);      // nút phát hiện ở cùng góc: logo nhường chỗ
+        if (a.hires) HS.hiResOn(gr, b.x, b.y, s, hover ? Math.round(255 * Math.pow(1 - Math.min(1, Math.max(0, this.rise)), 3)) : 255, 0.2);      // nút phát hiện ở cùng góc: logo nhường chỗ
         text(gr, a.name, TYPE.name(), playing ? ctAccentOn(T.base) : T.text, b.x, b.y + s + S(10), s, S(22), this.align);
         text(gr, this.sub(a), TYPE.small(), ctDim(T.base), b.x, b.y + s + S(32), s, S(18), this.align);
         if (!hover || this.rise <= 0) return;
@@ -1385,8 +1387,6 @@ class CtArtistAlbums extends CtAlbumGrid {
     show(nav) { this.host.index.ensure(); this.hero.show(Object.assign({}, nav, { query: '' })); this.load(); super.show(nav); }
     refresh() { if (this.shown) this.load(); }
     leave() { super.leave(); this.hero.zone = null; }
-    /** Chuyển hẳn sang trang khác thì bỏ bìa, khỏi giữ bộ nhớ. Không làm trong leave(): chuột rời khung cũng gọi leave() khi trang vẫn đang hiện. */
-    free() { clearTimeout(this.sizeTimer); clearTimeout(this.oldTimer); this.sizeTimer = this.oldTimer = 0; this.covers = this.old = null; }
     paintHead(gr, top) { if (this.query) { super.paintHead(gr, top); return; } this.hero.zone = this.zone && !this.zone.card ? this.zone : null; this.hero.paintHero(gr, top); }
     paintEmpty(gr) { if (this.hero.d.n || this.query) { super.paintEmpty(gr); return; } this.emptyBtn = null; ctGlow(gr, this.x, this.y, this.w, Math.min(this.h, S(200))); ctEmpty(gr, this, ICON.artist, 'No tracks by this artist', 'Their files may have been moved or removed from the library.', null, false); }
     headZone(px, py) { return this.query ? null : this.hero.heroZone(px, py); }
@@ -1428,13 +1428,15 @@ class Content extends Component {
     sync() {
         const n = HS.nav, v = n.view === 'stats' && this.stats && !(n.query && !(this.find && FindPop.fits())) ? this.stats : n.view === 'stats' ? this.grid : n.view === 'album' && n.album ? this.album : n.view === 'albums' || n.view === 'album' ? this.grid : n.view === 'folder' ? this.folder : n.view === 'artist' && n.artist ? (this.artistMode === 'grid' ? this.artistGrid : this.artist) : n.view === 'artist' || n.view === 'artists' ? this.artists : this.playlist;
         if (v !== this.cur) {
-            if (this.cur) { this.cur.leave(); this.cur.press = null; if (this.cur === this.artistGrid || (this.stats && this.cur === this.stats)) this.cur.free(); }
-            this.cur = v; this.fold.soon(); v.setBounds(this.x, this.y, this.w, this.h);
+            if (this.cur) { this.cur.leave(); this.cur.press = null; if (this.cur === this.artistGrid || (this.stats && this.cur === this.stats)) this.cur.free(); else if (this.cur === this.grid || this.cur === this.artists) this.freeLater(this.cur); }
+            this.cur = v; this.fold.soon(); v.setBounds(this.x, this.y, this.w, this.h); if (v.covers === null && v.w > 0) v.layout();
         }
         // Du rong thi ket qua tim hien o khung rieng (find.js), danh sach giu nguyen de keo tha vao dung cho
         if (this.find) this.find.set(n.query);
         v.show(this.find && this.find.on ? Object.assign({}, n, { query: '' }) : n); v.rehover(true); this.repaint();
     }
+    /** Lưới bìa giữ thêm 45 giây cho lúc quay lại ngay, rồi bỏ: hàng chục MB, mà bản nhỏ đọc lại từ đĩa rất nhanh. */
+    freeLater(v) { clearTimeout(v.freeT); v.freeT = setTimeout(() => { if (this.cur !== v) v.free(); }, 45000); }
     /** Trang nghệ sĩ: 'list' = từng bài theo album, 'grid' = lưới album. Nhớ cho lần sau. */
     setArtistMode(m) { if (m === this.artistMode) return; this.artistMode = m; window.SetProperty('HS.Trang nghe si', m); this.sync(); this.cur.scroll.to(0, true); }
     openArtist(name) { const a = ctArtist(name); if (a.key) HS.go('artist', { artist: a, album: null, query: '' }); }

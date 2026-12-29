@@ -52,11 +52,17 @@ Thư viện nhạc: File > Preferences > Media Library > Add... thư mục nhạ
 
 DÙNG NHANH
 ----------
-- Nút ba gạch góc trên trái: cỡ chữ, font, kiểu khung (Frames), đầu ra âm thanh.
+- Nút ba gạch góc trên trái: cỡ chữ, khung kính, đầu ra âm thanh, phím tắt.
 - Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
 - Chuột phải vào bài hát: Add to queue, Play next from here, tìm bìa khác.
 - Stats (cạnh Albums): bài, nghệ sĩ, album nghe nhiều. Số liệu tính từ lúc cài,
   lưu trong hồ sơ foobar (hiep-streaming\plays), không gửi đi đâu.
+- F11: toàn màn hình. Phím cách: phát / tạm dừng. Ctrl + / Ctrl -: cỡ chữ.
+  Đổi phím tắt ở nút ba gạch
+  > Keyboard shortcuts: bấm một dòng rồi bấm phím mới.
+- Bìa có nhiều mặt: cuộn chuột trên bìa hoặc bấm chấm trắng bên dưới.
+- Không có lời nhạc: mở cửa sổ Find lyrics, sửa tên bài, xem trước rồi chọn;
+  hoặc mở LyricFind / Google, chép lời rồi bấm Paste lyrics.
 - Find another cover > Save to music files: ghi bìa đã chọn vào file nhạc làm
   Front cover, có hỏi lại trước khi ghi. Bìa cũ trong file bị thay hẳn. Bỏ qua WAV.
 

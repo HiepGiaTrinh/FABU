@@ -29,11 +29,14 @@ HS.look = {
     pair(id) { return this.pairOf(this.get(id).c); },
     dot(pl) { return this.dotOf(this.get(HS.plId(pl)).c); },
     /** Bia cua mot bai. Panel khong nap covers.js thi tu tra danh muc bia nguoi dung chon, de bia nho giong bia o khung giua. */
-    art(h) {
-        if (typeof COV !== 'undefined') return HS.art(h, 0); const t = HS.clock(), f = this.DIR + 'index.json';
+    art(h, px) {
+        if (px) return HS.thumb.get(h, px); if (typeof COV !== 'undefined') return HS.art(h, 0); const f = this.ownFile(h); if (!f) return HS.art(h, 0);
+        return GX.LoadImageAsyncV2(window.ID, f).then(im => im || HS.art(h, 0), () => HS.art(h, 0));
+    },
+    ownFile(h) {
+        const t = HS.clock(), f = this.DIR + 'index.json';
         if (!this.own || t - this.ownAt > 4000) { this.ownAt = t; this.own = {}; try { if (utils.FileExists(f)) this.own = JSON.parse(utils.ReadTextFile(f, 65001).replace(/^\uFEFF/, '')) || {}; } catch (e) { console.log('HS look: ' + e); } }
-        const e = this.own[HS.artKey(h)]; if (!e || !e.f) return HS.art(h, 0);
-        return GX.LoadImageAsyncV2(window.ID, this.DIR + e.f).then(im => im || HS.art(h, 0), () => HS.art(h, 0));
+        const e = this.own[HS.artKey(h)]; return e && e.f ? this.DIR + e.f : '';
     },
     /** Nguon bia cua playlist pl cho PlaylistFace.build, kem sig de biet khi nao phai lam lai. Cung cach chon voi phan dau playlist o khung giua. */
     source(pl, id) {
@@ -65,6 +68,7 @@ HS.look = {
         if (ok && /^SAVED/m.test(out)) this.set(w.id, { art: 'file', f: w.f }); else { console.log('HS look: ' + out.slice(0, 300)); HS.say('That picture could not be opened. Try a JPG or PNG.'); }
     }
 };
+HS.thumb.own = h => HS.look.ownFile(h);      // covers.js nap sau thi thay bang danh muc cua no
 function on_run_cmd_async_done(id, ok, code, out, err) { if (id === HS.look.task) HS.look.picked(ok, (out || '') + '\n' + (err || '')); }
 
 /** Bia rieng cua mot playlist, dung mot lan o co 640 px roi thu nho theo cho ve. */
@@ -78,9 +82,9 @@ class PlaylistFace {
             else if (src.file) { const im = await GX.LoadImageAsyncV2(window.ID, src.file); if (im) base = HS.coverBitmap(im, N, 0); }
             else {
                 const got = []; this.keys = src.leads.map(l => l[0]);
-                for (const l of src.leads) { const im = await HS.look.art(l[1]); if (im) got.push(HS.coverBitmap(im, got.length ? H : N, 0)); if (got.length === 4) break; }
+                let lead = null; for (const l of src.leads) { const im = await HS.look.art(l[1], H); if (im) { got.push(HS.coverBitmap(im, H, 0)); lead = lead || l[1]; } if (got.length === 4) break; }
                 if (got.length === 4) { base = GX.CreateImage(N, N); const g = base.GetGraphics(); got.forEach((b, i) => g.DrawImage(b, (i % 2) * H, (i >> 1) * H, H, H, 0, 0, b.Width, b.Height)); base.ReleaseGraphics(g); }
-                else if (got.length) base = got[0];
+                else if (got.length) { const im = await HS.look.art(lead, N <= HS.thumb.N ? N : 0); base = im ? HS.coverBitmap(im, N, 0) : got[0]; }
             }
         } catch (e) { console.log('HS look: ' + e); }
         this.base = base; if (base && !n) this.tint = src.heart ? HS.huePair(352 / 360, 0.62) : HS.coloursFromImage(base); this.ready(this);

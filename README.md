@@ -53,7 +53,7 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 ## Tính năng
 
 - **Màu theo bìa album** cho cả cửa sổ, có nhiều kiểu khung (Frames).
-- **Lời nhạc** chạy theo bài, có bản lớn giữa màn hình, chỉnh nhanh chậm và cỡ chữ cho từng bài. Không có lời thì tìm thêm ở LRCLIB và lyrics.ovh.
+- **Lời nhạc** chạy theo bài, có bản lớn giữa màn hình, chỉnh nhanh chậm và cỡ chữ cho từng bài. Không có lời thì tự tìm thêm ở LRCLIB và lyrics.ovh. Vẫn không ra thì có cửa sổ **Find lyrics**: sửa tên bài, xem trước từng bản rồi chọn, mở LyricFind hoặc Google trong trình duyệt, dán lời vừa chép.
 - **Hàng đợi**: kéo thả để xếp, kéo sang trái để bỏ, *Play next from here*, giữ đúng thứ tự khi phát ngẫu nhiên.
 - **Artists, Albums** dạng lưới, logo Hi-Res cho album từ 24 bit.
 - **Stats**: bài, nghệ sĩ, album nghe nhiều. Tính từ lúc cài, chỉ lưu trên máy.
@@ -63,10 +63,12 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 
 ## Dùng nhanh
 
-- Nút ba gạch góc trên trái: cỡ chữ, font, kiểu khung, đầu ra âm thanh.
+- Nút ba gạch góc trên trái: cỡ chữ, khung kính, toàn màn hình, đầu ra âm thanh, phím tắt. Menu gốc của foobar2000 nằm ở mục *foobar2000 menu*.
 - Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
 - Chuột phải vào bài hát: thêm vào hàng đợi, tìm bìa khác, xem thông tin.
-- Phím cách: phát / tạm dừng. Bấm vào ảnh bìa lớn: xem ảnh to.
+- Phím tắt mặc định: phím cách phát / tạm dừng, Ctrl+Phải / Ctrl+Trái chuyển bài, Shift+Phải / Shift+Trái tua 10 giây, Ctrl+Lên / Ctrl+Xuống chỉnh âm lượng, Ctrl+M tắt tiếng, Ctrl + / Ctrl - tăng giảm cỡ chữ (Ctrl+0 về mặc định), F11 toàn màn hình.
+- Đổi phím theo ý mình: nút ba gạch > *Keyboard shortcuts*, bấm vào một dòng rồi bấm phím mới.
+- Bấm vào ảnh bìa lớn: xem ảnh to. Bìa có nhiều mặt thì cuộn chuột trên bìa hoặc bấm chấm trắng bên dưới để đổi mặt.
 
 ## Nếu bị lỗi
 

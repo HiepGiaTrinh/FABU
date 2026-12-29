@@ -2,6 +2,7 @@
 // The "Dang phat": bia lon, ten bai, nghe si, album. Dai thong so nam ngay ben duoi nen mep duoi luon la T.base.
 
 const ART_IDS = [1, 2, 4];      // sau bia truoc (0): bia sau, dia, nghe si
+const NP_SIDES = { 0: 'Front cover', 1: 'Back cover', 2: 'Disc', 4: 'Artist picture' };
 const FADE_MS = 250;
 const NP = { sizes: [22, 20, 18], edge: 16 };      // cac nac co chu cua ten bai; le trong the
 
@@ -16,7 +17,7 @@ class NowPlaying extends Component {
         this.resizeTimer = 0; this.builtSize = 0;
         this.shown = null;          // handle ung voi bia dang hien
         this.ticket = 0;
-        this.over = false; this.pressed = false;
+        this.over = false; this.pressed = false; this.overDot = this.pressedDot = -1;
         this.name = null; this.links = []; this.overLink = ''; this.pressedLink = ''; this.overName = false; this.pressedName = false;       // ten bai: bam de ve dung bai trong playlist
         this.lh = null; this.textKey = '';
     }
@@ -187,22 +188,31 @@ class NowPlaying extends Component {
             icon(gr, ICON.expand, 14, T.text, bx, by, d, d);
         }
         if (this.slides.length > 1) {
-            const d = S(6), gap = S(6), n = this.slides.length, x0 = c.x + Math.floor((c.w - n * d - (n - 1) * gap) / 2);
-            // Bo cuc doc: cham nam giua bia va ten bai; bo cuc ngang: nam trong mep duoi bia, co nen toi de luon thay ro.
-            const dy = this.stacked ? c.y + c.h + S(9) : c.y + c.h - S(14);
-            if (!this.stacked) roundRect(gr, x0 - S(6), dy - S(4), n * d + (n - 1) * gap + S(12), d + S(8), S(7), RGBA(0, 0, 0, 150));
-            for (let i = 0; i < n; i++) circle(gr, x0 + i * (d + gap), dy, d, i === this.idx ? T.text : RGBA(255, 255, 255, 80));
+            const { d, gap, n, x0, dy } = this.dots();
+            if (!this.stacked) roundRect(gr, x0 - S(7), dy - S(5), n * d + (n - 1) * gap + S(14), d + S(10), (d + S(10)) >> 1, RGBA(0, 0, 0, 150));
+            for (let i = 0; i < n; i++) { const hot = i === this.overDot, e = hot ? S(1) : 0; circle(gr, x0 + i * (d + gap) - e, dy - e, d + 2 * e, i === this.idx ? T.text : RGBA(255, 255, 255, hot ? 170 : 80)); }
         }
 
         (this.rows || []).forEach(r => text(gr, r.s, r.font(), (this.overName ? r.id === 'title' : r.id === this.overLink) ? T.accent : T[r.col], a.x, r.y, a.w, r.h));
     }
 
+    /** Hang cham bao dang xem mat nao. Bo cuc doc: nam giua bia va ten bai; bo cuc ngang: trong mep duoi bia, co nen toi de luon thay ro. */
+    dots() { const c = this.cover, d = S(7), gap = S(9), n = this.slides.length; return { d, gap, n, x0: c.x + Math.floor((c.w - n * d - (n - 1) * gap) / 2), dy: this.stacked ? c.y + c.h + S(8) : c.y + c.h - S(16) }; }
+    /** Cham duoi con tro, -1 neu khong co. Vung bam rong hon cham nhieu cho de trung. */
+    dotAt(x, y) {
+        if (this.slides.length < 2 || !(this.cover.w > 0)) return -1; const { d, gap, n, x0, dy } = this.dots(), m = S(8); if (y < dy - m || y >= dy + d + m || x < x0 - m || x >= x0 + n * d + (n - 1) * gap + m) return -1;
+        return Math.max(0, Math.min(n - 1, Math.floor((x - x0 + gap / 2) / (d + gap))));
+    }
+    hotDot(i) { if (i === this.overDot) return; this.overDot = i; HS.tip(i < 0 ? '' : NP_SIDES[this.slides[i === this.idx ? (i + 1) % this.slides.length : i].id] || ''); this.repaintCover(); }
+    /** Sang mat i cua bia; bam dung cham dang sang thi sang mat ke tiep. */
+    turn(i) { const from = this.current(); this.idx = i === this.idx ? (i + 1) % this.slides.length : i; if (from) this.startFade(from); this.overDot = -1; this.repaintCover(); }
+
     // ---------- Chuot ----------
     move(x, y, mask) {
-        if (!(mask & 1)) { this.pressed = this.pressedName = false; this.pressedLink = ''; }
-        const on = inBox(this.cover, x, y);
-        this.hotName(this.onName(x, y)); this.hotLink(this.linkAt(x, y));
-        window.SetCursor((on && this.slides.length) || this.overName || this.overLink ? 32649 : 32512);
+        if (!(mask & 1)) { this.pressed = this.pressedName = false; this.pressedLink = ''; this.pressedDot = -1; }
+        const on = inBox(this.cover, x, y), dot = this.dotAt(x, y);
+        this.hotName(dot < 0 && this.onName(x, y)); this.hotLink(dot < 0 ? this.linkAt(x, y) : ''); this.hotDot(dot);
+        window.SetCursor(dot >= 0 || (on && this.slides.length) || this.overName || this.overLink ? 32649 : 32512);
         if (on !== this.over) { this.over = on; this.repaintCover(); }
     }
     onName(x, y) { return !!this.name && inBox(this.name, x, y); }
@@ -212,11 +222,12 @@ class NowPlaying extends Component {
     whole(id, s) { return this.cutOff && this.cutOff[id] ? s + '\n' : ''; }
     hotLink(id) { if (id === this.overLink) return; this.overLink = id; if (!this.overName) HS.tip(id ? this.whole(id, HS.now[id]) + (id === 'artist' ? 'Go to artist' : 'Go to album') : ''); this.repaint(); }
     hotName(on) { if (on === this.overName) return; this.overName = on; HS.tip(on ? this.whole('title', HS.now.title) + 'Go to playing track' : ''); this.repaint(); }
-    leave() { this.pressed = this.pressedName = false; this.pressedLink = ''; this.hotName(false); this.hotLink(''); window.SetCursor(32512); if (this.over) { this.over = false; this.repaintCover(); } }
-    down(x, y) { this.pressed = inBox(this.cover, x, y); this.pressedName = this.onName(x, y); this.pressedLink = this.linkAt(x, y); }
-    grab(x, y) { return !inBox(this.cover, x, y) && !this.onName(x, y) && !this.linkAt(x, y); }
+    leave() { this.pressed = this.pressedName = false; this.pressedLink = ''; this.pressedDot = -1; this.hotName(false); this.hotLink(''); this.hotDot(-1); window.SetCursor(32512); if (this.over) { this.over = false; this.repaintCover(); } }
+    down(x, y) { this.pressedDot = this.dotAt(x, y); if (this.pressedDot >= 0) { this.pressed = this.pressedName = false; this.pressedLink = ''; return; } this.pressed = inBox(this.cover, x, y); this.pressedName = this.onName(x, y); this.pressedLink = this.linkAt(x, y); }
+    grab(x, y) { return this.dotAt(x, y) < 0 && !inBox(this.cover, x, y) && !this.onName(x, y) && !this.linkAt(x, y); }
     dbl(x, y) { this.down(x, y); }
     up(x, y) {
+        const dot = this.pressedDot; this.pressedDot = -1; if (dot >= 0) { if (dot === this.dotAt(x, y) && dot < this.slides.length) this.turn(dot); return; }
         const go = this.pressed && inBox(this.cover, x, y), find = this.pressedName && this.onName(x, y), link = this.pressedLink;
         this.pressed = this.pressedName = false; this.pressedLink = '';
         if (link && link === this.linkAt(x, y)) { window.NotifyOthers('hs_open', link); return; }

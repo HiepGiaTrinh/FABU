@@ -82,7 +82,7 @@ HS.setLyrics = function (state, raw) { const L = HS.lyrics; L.state = state; L.r
 HS.lyricsNote = function (name, info) {
     const L = HS.lyrics;
     if (name === 'hs_lyrics') { const o = JSON.parse(info); L.off = o.off || 0; L.rate = o.rate || 1; HS.setLyrics(o.state, o.raw); }
-    else if (name === 'hs_lyrtime') { const o = JSON.parse(info); HS.lyTime.apply(o.off, o.rate); HS.lyTime.keep(); } else if (name === 'hs_lyrdo') { if (L.owner) { const o = JSON.parse(info); HS.lyricsDo(o.op, o.raw); } } else if (name === 'hs_lyrpick') L.picking = true; else if (name === 'hs_lyrforget') { if (L.owner) { HS.lyOwn.forget(L.key); L.picking = L.bare = false; L.raw = ''; L.data = HS.parseLyrics(''); } } else if (name === 'hs_lyrask') { if (L.owner) HS.sendLyrics(); } else if (name === 'hs_lyrbig') HS.host.emit('lyrbig', !!info); else HS.host.emit('lyrview');
+    else if (name === 'hs_lyrtime') { const o = JSON.parse(info); HS.lyTime.apply(o.off, o.rate); HS.lyTime.keep(); } else if (name === 'hs_lyrdo') { if (L.owner) { const o = JSON.parse(info); HS.lyricsDo(o.op, o.raw); } } else if (name === 'hs_lyrpick') L.picking = true; else if (name === 'hs_lyrfind') HS.host.emit('lyrfind'); else if (name === 'hs_lyrforget') { if (L.owner) { HS.lyOwn.forget(L.key); L.picking = L.bare = false; L.raw = ''; L.data = HS.parseLyrics(''); } } else if (name === 'hs_lyrask') { if (L.owner) HS.sendLyrics(); } else if (name === 'hs_lyrbig') HS.host.emit('lyrbig', !!info); else HS.host.emit('lyrview');
 };
 HS.sendLyrics = function () { window.NotifyOthers('hs_lyrics', JSON.stringify({ state: HS.lyrics.state, raw: HS.lyrics.raw, off: HS.lyrics.off, rate: HS.lyrics.rate })); };
 HS.lyricsCmd = function (n) { try { fb.RunMainMenuCommand('View/ESLyric/' + n); } catch (e) { console.log('HS lyrics: ' + e); } };
@@ -176,8 +176,10 @@ HS.lyricsGot = function (raw) {
     if (same && some && (L.picking || L.bare)) setTimeout(() => { if (HS.lyrics.key === key && HS.lyrics.raw === raw) HS.lyOwn.save(key, raw); }, 400);
     HS.putLyrics('ok', raw); if (same) HS.lyricsBare();
 };
+/** Mo cua so tim loi o khung giua (lyrfind.js). */
+HS.lyricsPick = function () { if (!fb.IsPlaying) return; HS.host.emit('lyrfind'); window.NotifyOthers('hs_lyrfind', ''); };
 /** Mo cua so tim cua ESLyric: loi chon tu do se duoc nho cho bai nay. */
-HS.lyricsPick = function () { if (HS.lyrics.owner) HS.lyrics.picking = true; else window.NotifyOthers('hs_lyrpick', ''); HS.lyricsCmd('Search...'); };
+HS.lyricsOther = function () { if (HS.lyrics.owner) HS.lyrics.picking = true; else window.NotifyOthers('hs_lyrpick', ''); HS.lyricsCmd('Search...'); };
 HS.lyricsReload = function () { if (HS.lyrics.owner) { const L = HS.lyrics; HS.lyOwn.forget(L.key); L.picking = L.bare = false; L.raw = ''; L.data = HS.parseLyrics(''); } else window.NotifyOthers('hs_lyrforget', ''); HS.lyricsCmd('Reload lyric'); };
 /** Viec phai do panel giu ket noi ESLyric lam (no moi biet dang o bai nao). op: 'hide' xoa loi, 'back' lay lai loi vua xoa, 'paste' dung loi raw. */
 HS.lyricsDo = function (op, raw) {
@@ -193,9 +195,11 @@ HS.lyricsGoogle = function () {
     utils.Run('https://www.google.com/search?q=' + encodeURIComponent([HS.lyOwn.plain(TF.title.EvalWithMetadb(h).replace(/^\s*\[[^\]]*\]\s*/, '')), TF.artist.EvalWithMetadb(h), 'lyrics'].filter(s => s).join(' ')));
     HS.say('Copy the lyrics in your browser, then press Paste lyrics here');
 };
+/** Loi dang nam trong clipboard, '' neu khong giong loi bai hat. */
+HS.lyricsClip = function () { let s = ''; try { s = String(utils.GetClipboardText() || '').replace(/\u0000/g, '').trim(); } catch (e) { } return s.length > 30000 || HS.parseLyrics(s).lines.filter(l => l.s).length < 2 ? '' : s; };
 HS.lyricsPaste = function () {
-    let s = ''; try { s = String(utils.GetClipboardText() || '').replace(/\u0000/g, '').trim(); } catch (e) { }
-    if (s.length > 30000 || HS.parseLyrics(s).lines.filter(l => l.s).length < 2) { HS.say('Copy the lyrics text first, then press Paste lyrics'); return; }
+    const s = HS.lyricsClip();
+    if (!s) { HS.say('Copy the lyrics text first, then press Paste lyrics'); return; }
     HS.lyricsDo('paste', s);
 };
 /** Noi voi ESLyric. Panel vua nap lai thi doi tuong cu co the chua duoc don, nen thu lai vai lan. */
@@ -228,7 +232,7 @@ HS.knob = function (gr, x, y, w, h, ground, on) {
 };
 /** Cac nut khi bai khong co loi: [ma, chu, chu ngan]. */
 HS.lyricsAsks = function () { return [HS.lyrics.raw === LY.GONE ? ['back', 'Bring back', 'Restore'] : ['find', 'Search lyrics', 'Search'], ['google', 'Google', 'Google'], ['paste', 'Paste lyrics', 'Paste']]; };
-HS.lyricsAskTip = function (b) { return b === 'google' ? 'Search in your browser' : b === 'paste' ? 'Use the lyrics you copied' : b === 'find' ? 'Pick from the lyrics services' : b === 'back' ? 'Bring the deleted lyrics back' : ''; };
+HS.lyricsAskTip = function (b) { return b === 'google' ? 'Search in your browser' : b === 'paste' ? 'Use the lyrics you copied' : b === 'find' ? 'Search LRCLIB and other sites' : b === 'back' ? 'Bring the deleted lyrics back' : ''; };
 /** Bam mot nut do; true neu dung la nut do. */
 HS.lyricsAsk = function (b) { if (b === 'find') HS.lyricsPick(); else if (b === 'google') HS.lyricsGoogle(); else if (b === 'paste') HS.lyricsPaste(); else if (b === 'back') HS.lyricsDo('back'); else return false; return true; };
 

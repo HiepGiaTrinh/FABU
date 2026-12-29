@@ -145,7 +145,7 @@ const COV = {
 };
 if (typeof http !== 'undefined') {
     COV.load();
-    const native = HS.art;
+    const native = HS.art; HS.thumb.own = h => { const e = COV.map[HS.artKey(h)]; return e && e.f ? COV.DIR + e.f : ''; };
     HS.art = function (h, id) {
         if (id) return native(h, id);
         const e = COV.map[HS.artKey(h)], own = e && e.f ? GX.LoadImageAsyncV2(window.ID, COV.DIR + e.f).catch(() => null) : Promise.resolve(null);

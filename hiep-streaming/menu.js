@@ -1,16 +1,18 @@
 ﻿'use strict';
 /**
  * Menu chuot phai tu ve: chu to bang phan con lai cua giao dien (menu cua Windows khong doi duoc co chu).
- * Muc: { t: nhan, f: ham, off: mo di, on: co dau chon, sub: [muc], hint: chu phu, note: chi de doc, danger: mau do, dot: cham mau } hoac '-' (vach ngan).
+ * Muc: { t: nhan, f: ham, off: mo di, on: co dau chon, sub: [muc], hint: chu phu, note: chi de doc, danger: mau do, dot: cham mau, ic: icon dau dong,
+ *   sw: cong tac tat/bat, step: { v: gia tri, wide: moi gia tri co the co, less, more: ham hoac false } } hoac '-' (vach ngan).
  * HS.popup(x, y, muc, done): done chay khi menu dong, truoc f.
  * Menu dang cay (show co make, ham tra ve danh sach muc): muc con mo ngay duoi dong vua bam, chon mot tuy chon thi menu van mo va danh sach duoc doc lai. Muc keep, hoac nam trong nhom co dau chon, la tuy chon; con lai la lenh, bam thi dong.
  */
-const MN = HS.sized({ CHECK: '\uE73E', MORE: '\uE76C', BACK: '\uE76B', RED: RGB(255, 128, 118), GLASS: 212 }, () => ({ ROW: S(38), SEP: S(11), PAD: S(6), MIN: S(210), MAX: S(380), R: S(12), DEEP: S(16) }));
+const MN = HS.sized({ CHECK: '\uE73E', MORE: '\uE76C', BACK: '\uE76B', RED: RGB(255, 128, 118), GLASS: 212,
+    IC: { text: '\uE8E9', frames: '\uE81E', full: '\uE740', sound: '\uE7F5', rate: '\uEC4A', keys: '\uE765', dr: '\uE9D9', cover: '\uE8B9', menu: '\uE700', prefs: '\uE713' } }, () => ({ ROW: S(38), SEP: S(11), PAD: S(6), MIN: S(210), MAX: S(380), R: S(12), DEEP: S(16), WIDE: S(316), BTN: S(28) }));
 const mnTidy = a => a.filter(Boolean).filter((it, i, l) => it !== '-' || (i > 0 && i < l.length - 1 && l[i - 1] !== '-'));
 
 class PopupMenu extends Component {
     constructor() {
-        super(); this.stack = []; this.done = null; this.box = null; this.off = 0; this.hot = -1; this.downAt = -1;
+        super(); this.stack = []; this.done = null; this.box = null; this.off = 0; this.hot = -1; this.downAt = -1; this.part = 0; this.downPart = 0;
         this.mGr = GX.CreateImage(1, 1).GetGraphics(); this.shot = this.glass = null; this.glassAt = '';
     }
     get open() { return this.stack.length > 0; }
@@ -44,7 +46,7 @@ class PopupMenu extends Component {
         const out = [], l = mnTidy(items), group = l.some(r => r !== '-' && r.on !== undefined); deep = deep || 0;
         l.forEach(r => {
             if (r === '-') { if (!deep) out.push(r); return; } const id = (path || '') + '/' + r.t;
-            out.push(Object.assign({}, r, { deep, id, keep: !!r.keep || (group && !!deep) || r.on !== undefined, wide: !!r.sub && this.spread.has(id) })); if (r.sub && this.spread.has(id)) out.push(...this.flat(r.sub, deep + 1, id));
+            out.push(Object.assign({}, r, { deep, id, keep: !!r.keep || (group && !!deep) || r.on !== undefined || r.sw !== undefined || !!r.step, wide: !!r.sub && this.spread.has(id) })); if (r.sub && this.spread.has(id)) out.push(...this.flat(r.sub, deep + 1, id));
         });
         return out;
     }
@@ -65,10 +67,10 @@ class PopupMenu extends Component {
     pop() { if (this.stack.length > 1) { HS.menuShut = HS.clock(); this.stack.pop(); this.off = 0; this.hot = -1; this.place(); window.Repaint(); } }
     place() {
         const f = TYPE.body(), g = this.mGr, m = S(8), rows = this.rows; let w = this.box ? this.box.w : MN.MIN, h = 2 * MN.PAD;
-        this.tick = rows.some(r => r !== '-' && r.on !== undefined);
+        this.tick = rows.some(r => r !== '-' && (r.on !== undefined || r.ic)); if (this.make) w = Math.max(w, MN.WIDE);
         this.tops = rows.map(r => {
             const t = h; h += r === '-' ? MN.SEP : MN.ROW;
-            if (r !== '-') w = Math.max(w, Math.ceil(g.CalcTextWidth(r.t, f, true)) + S(42) + (r.deep || 0) * MN.DEEP + (this.tick || r.back ? S(26) : 0) + (r.sub ? S(28) : 0) + (r.dot ? S(26) : 0) + (r.hint ? Math.ceil(g.CalcTextWidth(r.hint, TYPE.small(), true)) + S(24) : 0));
+            if (r !== '-') w = Math.max(w, Math.ceil(g.CalcTextWidth(r.t, f, true)) + S(42) + (r.deep || 0) * MN.DEEP + (this.tick || r.back ? S(26) : 0) + (r.sub ? S(28) : 0) + (r.sw !== undefined ? S(42) : 0) + (r.step ? this.stepW(r) + S(16) : 0) + (r.dot ? S(26) : 0) + (r.hint ? Math.ceil(g.CalcTextWidth(r.hint, TYPE.small(), true)) + S(24) : 0));
             return t;
         });
         this.sc = HS.scale; this.full = h; w = Math.min(w, MN.MAX, this.w - 2 * m); h = Math.min(h, this.h - 2 * m);
@@ -78,6 +80,10 @@ class PopupMenu extends Component {
         this.box = { x: Math.round(Math.max(m, x)), y: Math.round(Math.max(m, y)), w: Math.round(w), h: Math.round(h) };
         this.max = Math.max(0, this.full - this.box.h); this.pane();
     }
+    /** Be ngang cum nut - gia tri +; giu theo gia tri dai nhat de nut khong chay khi doi. */
+    stepW(r) { return 2 * MN.BTN + S(8) + Math.max.apply(null, r.step.wide.map(q => Math.ceil(this.mGr.CalcTextWidth(q, TYPE.smallBold(), true)))); }
+    /** Con tro dang o nut nao cua hang i: -1, 1, hay 0. */
+    partAt(i, x) { const r = this.rows[i]; if (!r || !r.step) return 0; const e = this.box.x + this.box.w - S(12), a = e - this.stepW(r), m = S(4); return x >= a - m && x < a + MN.BTN + m ? -1 : x >= e - MN.BTN - m && x < e + m ? 1 : 0; }
     layout() { if (this.open && this.stack.length && this.box && this.w > 0) this.place(); }
     /** Giao dien vua doi ty le: menu dang cay giu mo, dat lai cho moi; menu chuot phai thi dong. */
     refit() {
@@ -88,7 +94,7 @@ class PopupMenu extends Component {
     close() {
         if (!this.open) return false;
         HS.menuShut = HS.clock();
-        const d = this.done; this.stack = []; this.done = null; this.box = null; this.shot = this.glass = null; this.glassAt = ''; this.downAt = this.hot = -1;
+        HS.keys.stop(); HS.keys.msg = ''; const d = this.done; this.stack = []; this.done = null; this.box = null; this.shot = this.glass = null; this.glassAt = ''; this.downAt = this.hot = -1;
         this.x = this.y = this.w = this.h = 0;
         if (HS.host.focused === this) { HS.host.focused = null; if (this.back) setFocusTo(this.back); }
         this.back = null; window.Repaint(); window.NotifyOthers('hs_menu', false);
@@ -102,17 +108,18 @@ class PopupMenu extends Component {
         return -1;
     }
     usable(i) { const r = this.rows[i]; return !!r && r !== '-' && !r.off && !r.note; }
-    run(i) {
+    run(i, part) {
         if (!this.usable(i)) return;
         const r = this.rows[i];
+        if (r.step) { const g = part < 0 ? r.step.less : part > 0 ? r.step.more : null; if (g) { g(); this.fresh(true); } else this.repaint(); return; }
         if (r.back) this.pop(); else if (r.sub) { if (this.make) this.toggle(i); else this.push(r.t, r.sub); }
         else if (this.make && r.keep) { if (r.f) r.f(); this.fresh(true); }
         else { this.close(); if (r.f) r.f(); }
     }
-    move(x, y) { const i = this.rowAt(x, y); if (i !== this.hot) { this.hot = i; this.repaint(); } }
+    move(x, y) { const i = this.rowAt(x, y), p = i < 0 ? 0 : this.partAt(i, x); if (i !== this.hot || p !== this.part) { this.hot = i; this.part = p; this.repaint(); } }
     leave() { if (this.hot >= 0) { this.hot = -1; this.repaint(); } }
-    down(x, y) { this.downAt = this.rowAt(x, y); if (this.downAt >= 0) this.repaint(); if (this.box && !inBox(this.box, x, y)) this.close(); }
-    up(x, y) { const i = this.rowAt(x, y), was = this.downAt; this.downAt = -1; if (i >= 0 && i === was) this.run(i); else this.repaint(); }
+    down(x, y) { this.downAt = this.rowAt(x, y); this.downPart = this.downAt < 0 ? 0 : this.partAt(this.downAt, x); if (this.downAt >= 0) this.repaint(); if (this.box && !inBox(this.box, x, y)) this.close(); }
+    up(x, y) { const i = this.rowAt(x, y), was = this.downAt; this.downAt = -1; const p = i < 0 ? 0 : this.partAt(i, x); if (i >= 0 && i === was) this.run(i, p === this.downPart ? p : 0); else this.repaint(); }
     dbl(x, y) { this.down(x, y); }
     rightUp(x, y, mask) {
         if (this.box && inBox(this.box, x, y)) { this.run(this.rowAt(x, y)); return; }
@@ -120,9 +127,11 @@ class PopupMenu extends Component {
     }
     wheel(step) { const o = Math.min(this.max, Math.max(0, this.off - step * MN.ROW)); if (o !== this.off) { this.off = o; this.hot = -1; this.repaint(); } }
     keyDown(vk) {
+        if (HS.keys.wait) { HS.keys.take(vk); this.fresh(true); return; }      // dang doi phim tat
         const n = this.rows.length;
         if (vk === 0x1B) { if (this.stack.length > 1) this.pop(); else this.close(); return; }
         if (vk === 0x0D || vk === 0x20) { this.run(this.hot); return; }
+        const st = this.rows[this.hot] && this.rows[this.hot].step; if (st && (vk === 0x25 || vk === 0x27)) { this.run(this.hot, vk === 0x25 ? -1 : 1); return; }
         if (this.make && (vk === 0x25 || vk === 0x08)) {                 // thu muc dang mo, hoac lui ve muc cha
             let i = this.hot; const r = this.rows[i]; if (!r || r === '-') return; if (!r.wide && r.deep) while (i > 0 && !(this.rows[i].deep < r.deep)) i--;
             if (this.rows[i].wide) this.toggle(i); return;
@@ -147,10 +156,19 @@ class PopupMenu extends Component {
             if (y + h <= b.y || y >= end) continue;
             if (r === '-') { gr.FillSolidRect(b.x + S(14), y + Math.floor(h / 2), b.w - S(28), o, white(26)); continue; }
             if (r.deep) gr.FillSolidRect(b.x + S(6), y, b.w - S(12), h, RGBA(0, 0, 0, 34 * Math.min(2, r.deep)));      // muc con nam tren nen tram hon
-            if (i === this.hot && this.usable(i)) roundRect(gr, b.x + MN.PAD, y, b.w - 2 * MN.PAD, h, S(8), white(i === this.downAt ? 18 : 30));
+            if (i === this.hot && this.usable(i) && !r.step) roundRect(gr, b.x + MN.PAD, y, b.w - 2 * MN.PAD, h, S(8), white(i === this.downAt ? 18 : 30));
             const c = r.off ? mix(bg, T.text, 0.35) : r.danger ? MN.RED : T.text; let x = b.x + S(18) + (r.deep || 0) * MN.DEEP, right = b.x + b.w - S(18);
             if (r.back) { icon(gr, MN.BACK, 11, faint, x - S(4), y, S(20), h); x += S(26); }
-            else if (this.tick) { if (r.on) icon(gr, MN.CHECK, 14, T.accent, x - S(4), y, S(20), h); x += S(26); }
+            else if (this.tick) { if (r.ic) icon(gr, r.ic, 15, r.wide ? T.accent : faint, x - S(4), y, S(20), h); else if (r.on) icon(gr, MN.CHECK, 14, T.accent, x - S(4), y, S(20), h); x += r.ic ? S(28) : S(26); }
+            if (r.sw !== undefined) {
+                const w = S(34), k = S(18), d = S(12), sx = right - w + S(4), sy = y + ((h - k) >> 1); roundRect(gr, sx, sy, w, k, k >> 1, r.sw ? T.accent : white(46)); circle(gr, r.sw ? sx + w - d - S(3) : sx + S(3), sy + S(3), d, r.sw ? T.onAccent : T.text); right = sx - S(10);
+            }
+            if (r.step) {
+                const w = this.stepW(r), n = MN.BTN, e = right + S(6), a = e - w, cy = y + ((h - n) >> 1), hot = i === this.hot ? this.part : 0;
+                roundRect(gr, a, cy, w, n, n >> 1, white(20));
+                [[-1, a, ICON.minus, r.step.less], [1, e - n, ICON.add, r.step.more]].forEach(q => { if (q[3] && hot === q[0]) circle(gr, q[1], cy, n, white(i === this.downAt ? 24 : 44)); icon(gr, q[2], 11, q[3] ? T.text : mix(bg, T.text, 0.3), q[1], cy, n, n); });
+                text(gr, r.step.v, TYPE.smallBold(), T.text, a + n, y, w - 2 * n, h, DT.C); right = a - S(10);
+            }
             if (r.dot) { const d = S(16); circle(gr, x, y + Math.round((h - d) / 2), d, r.dot); x += S(26); }
             if (r.sub) { icon(gr, !this.make ? MN.MORE : r.wide ? ICON.chevronUp : ICON.chevronDown, 11, r.off ? c : r.wide ? T.accent : faint, right - S(12), y, S(14), h); right -= S(28); }
             if (r.hint) text(gr, r.hint, TYPE.small(), faint, x, y, right - x, h, DT.R);
@@ -256,8 +274,6 @@ HS.out = {
     /** Bam nut: doi che do; lan dau co nhieu thiet bi thi mo danh sach de chon. */
     toggle(x, y) { this.read(); const d = this.pick(!this.excl); if (d) this.set(d); else HS.popup(x, y, this.items()); }
 };
-HS.TIPS = [['Play', 'Double-click'], ['Track info', 'Click a track'], ['View cover', 'Click the cover'], ['Large lyrics', 'Click the lyrics'], ['Lyrics text size', 'Ctrl+wheel'], ['See the queue', 'Queue button'], ['Go back, forward', 'Mouse side buttons'], ['More actions', 'Right-click'], ['Reorder tracks', 'Drag'], ['Scroll while dragging', 'Mouse wheel'], ['Scroll fast', 'Hold the wheel, drag'], ['Remove from the queue', 'Drag it left'], ['Add music', 'Drag a folder in'],
-    ['Find in a list', 'Type its name'], ['Place a result', 'Drag it to the list'], ['Undo, redo', 'Ctrl+Z, Ctrl+Y'], ['Move window', 'Drag the top'], ['Maximize', 'Double-click top'], ['Plugin menu', 'Shift+right-click']];
 /** Menu chinh cua foobar2000, thay cho thanh menu da an. Dang cay: chinh nhieu muc lien nhau ma menu khong dong. */
 HS.mainMenu = function (x, y, spread, off) {
     const M = HS.menuBox, make = () => HS.mainItems(); M.show(Math.round(x), Math.round(y), make(), null, false, make);
@@ -281,19 +297,18 @@ HS.mainItems = function () {
         const k = kids[n]; if (k.kids) return { t: n, sub: rows(k.kids) };
         const r = { t: n, off: k.cmd.Disabled, f: () => fb.RunMainMenuCommand(k.cmd.FullPath) }; if (k.cmd.Checked) r.on = true; return r;
     });
-    const dr = window.GetProperty('HS.Tu do DR', true), ac = window.GetProperty('HS.Tu tim bia', true), full = !!(fb.Window && fb.Window.Fullscreen);
-    return roots.filter(n => tree[n]).map(n => ({ t: n, sub: rows(tree[n].kids) })).concat([
-        '-', { t: 'Undo', keep: true, hint: 'Ctrl+Z', off: !(HS.journal && HS.journal.past.length), f: () => HS.undoStep(false) },
-        { t: 'Text size', sub: ZOOM.steps.map(z => ({ t: z[1], on: z[0] === HS.zoom, f: () => { if (z[0] === HS.zoom) return; window.NotifyOthers('hs_zoom', z[0]); HS.setZoom(z[0]); } })) },
-        { t: 'Frames', sub: HS.FRAMES.map(z => ({ t: z[1], on: z[0] === HS.frame.mode, f: () => { if (z[0] === HS.frame.mode) return; window.NotifyOthers('hs_frame', z[0]); HS.frame.set(z[0]); } })) },
-        { t: 'Text font', sub: HS.TEXTS.map(z => ({ t: z[1], on: z[0] === HS.textFace, f: () => { if (z[0] === HS.textFace) return; window.NotifyOthers('hs_text', z[0]); HS.setText(z[0]); } })) },
-        { t: 'Title font', sub: HS.FACES.map(z => ({ t: z[1], on: z[0] === HS.face, f: () => { if (z[0] === HS.face) return; window.NotifyOthers('hs_face', z[0]); HS.setFace(z[0]); } })) },
-        { t: 'Frame rate', sub: !HS.steady ? HS.fpsHelp() : HS.FPS.map(z => ({ t: z[1], on: z[0] === (HS.auto ? 'auto' : HS.fps), hint: HS.auto && z[0] === 'auto' ? HS.fps + ' fps now' : '', f: () => { window.NotifyOthers('hs_fps', z[0]); HS.setFps(z[0]); } })) },
-        { t: 'Sound output', sub: HS.out.items() },
-        { t: 'Measure DR on click', on: dr, f: () => { window.SetProperty('HS.Tu do DR', !dr); window.NotifyOthers('hs_autodr', !dr); } },
-        { t: 'Find missing covers', on: ac, f: () => { window.SetProperty('HS.Tu tim bia', !ac); window.NotifyOthers('hs_autocover', !ac); } },
-        { t: 'Full screen', on: full, f: () => { fb.Window.Fullscreen = !full; } },
-        { t: 'Tips and shortcuts', sub: HS.TIPS.map(q => ({ t: q[0], hint: q[1], note: true })) },
-        '-', { t: 'Preferences', f: () => fb.ShowPreferences() }
-    ]);
+    const dr = window.GetProperty('HS.Tu do DR', true), ac = window.GetProperty('HS.Tu tim bia', true), l = ZOOM.steps, at = l.find(z => z[0] === HS.zoom), out = HS.out.items();
+    // Thu tu: thu nhin thay ngay, roi am thanh va dieu khien, roi viec chay ngam, sau cung la foobar2000 goc
+    return [
+        { t: 'Text size', ic: MN.IC.text, step: { v: at ? at[1] : HS.zoom + '%', wide: l.map(z => z[1]), less: HS.zoom > l[0][0] && (() => HS.stepZoom(-1, true)), more: HS.zoom < l[l.length - 1][0] && (() => HS.stepZoom(1, true)) } },
+        { t: 'Glass frames', ic: MN.IC.frames, sw: HS.frame.mode !== 'off', f: () => { const m = HS.frame.mode === 'off' ? 'glass' : 'off'; window.NotifyOthers('hs_frame', m); HS.frame.set(m); } },
+        { t: 'Full screen', ic: MN.IC.full, hint: HS.keys.label('full'), sw: !!(fb.Window && fb.Window.Fullscreen), f: () => HS.fullScreen() },
+        '-', { t: 'Sound output', ic: MN.IC.sound, hint: HS.out.known ? HS.out.label() : '', sub: out },
+        { t: 'Frame rate', ic: MN.IC.rate, hint: !HS.steady ? '' : HS.auto ? 'Auto' : HS.fps + ' fps', sub: !HS.steady ? HS.fpsHelp() : HS.FPS.map(z => ({ t: z[1], on: z[0] === (HS.auto ? 'auto' : HS.fps), hint: HS.auto && z[0] === 'auto' ? HS.fps + ' fps now' : '', f: () => { window.NotifyOthers('hs_fps', z[0]); HS.setFps(z[0]); } })) },
+        { t: 'Keyboard shortcuts', ic: MN.IC.keys, sub: HS.keys.items() },
+        '-', { t: 'Measure DR on click', ic: MN.IC.dr, sw: dr, f: () => { window.SetProperty('HS.Tu do DR', !dr); window.NotifyOthers('hs_autodr', !dr); } },
+        { t: 'Find missing covers', ic: MN.IC.cover, sw: ac, f: () => { window.SetProperty('HS.Tu tim bia', !ac); window.NotifyOthers('hs_autocover', !ac); } },
+        '-', { t: 'foobar2000 menu', ic: MN.IC.menu, sub: roots.filter(n => tree[n]).map(n => ({ t: n, sub: rows(tree[n].kids) })) },
+        { t: 'Preferences', ic: MN.IC.prefs, f: () => fb.ShowPreferences() }
+    ];
 };
