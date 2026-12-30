@@ -7,7 +7,7 @@
  * Menu dang cay (show co make, ham tra ve danh sach muc): muc con mo ngay duoi dong vua bam, chon mot tuy chon thi menu van mo va danh sach duoc doc lai. Muc keep, hoac nam trong nhom co dau chon, la tuy chon; con lai la lenh, bam thi dong.
  */
 const MN = HS.sized({ CHECK: '\uE73E', MORE: '\uE76C', BACK: '\uE76B', RED: RGB(255, 128, 118), GLASS: 212,
-    IC: { text: '\uE8E9', font: '\uE8D2', back: '\uE91B', frames: '\uE81E', full: '\uE740', sound: '\uE7F5', rate: '\uEC4A', keys: '\uE765', dr: '\uE9D9', cover: '\uE8B9', menu: '\uE700', prefs: '\uE713', sleep: '\uE708' } }, () => ({ ROW: S(38), SEP: S(11), PAD: S(6), MIN: S(210), MAX: S(380), R: S(12), DEEP: S(16), WIDE: S(316), BTN: S(28) }));
+    IC: { text: '\uE8E9', font: '\uE8D2', back: '\uE91B', frames: '\uE81E', full: '\uE740', sound: '\uE7F5', rate: '\uEC4A', keys: '\uE765', dr: '\uE9D9', cover: '\uE8B9', menu: '\uE700', prefs: '\uE713', sleep: '\uE708', web: '\uE774' } }, () => ({ ROW: S(38), SEP: S(11), PAD: S(6), MIN: S(210), MAX: S(380), R: S(12), DEEP: S(16), WIDE: S(316), BTN: S(28) }));
 const mnTidy = a => a.filter(Boolean).filter((it, i, l) => it !== '-' || (i > 0 && i < l.length - 1 && l[i - 1] !== '-'));
 
 class PopupMenu extends Component {
@@ -223,9 +223,10 @@ HS.nativeMenu = function (x, y, init) {
 HS.oneItem = function (h) { const l = fb.CreateHandleList(); l.Add(h); return l; };
 /** Cac lenh hay dung cho mot danh sach bai. init: nap ngu canh cho menu goc. */
 HS.trackMenu = function (x, y, items, init) {
-    const native = () => HS.nativeMenu(x, y, init);
+    const native = () => HS.nativeMenu(x, y, init); let web = HS.yt.has && items.Count > 0 && items.Count < 500; for (let i = 0; web && i < items.Count; i++) web = HS.yt.is(items[i]);
     const c = (t, path, danger) => ({ t, danger, f: () => { let ok = false; try { ok = fb.RunContextCommandWithMetadb(path, items, 8); } catch (e) { console.log('HS menu: ' + e); } if (!ok) native(); } });
     const g = (t, dir, l) => ({ t, sub: l.map(n => n === '-' ? n : c(n[1] || n[0], dir + '/' + n[0], n[2])) });
+    if (web) return (HS.fav ? [HS.fav.menu(items)] : []).concat([{ t: 'Open on YouTube', off: items.Count > 1, f: () => utils.Run(HS.yt.page(items[0])) }, { t: items.Count > 1 ? 'Copy links' : 'Copy link', f: () => { const l = []; for (let i = 0; i < items.Count; i++) l.push(HS.yt.page(items[i])); HS.copyText(l.join('\r\n')); } }, c('Properties', 'Properties')]);
     return (HS.fav ? [HS.fav.menu(items)] : []).concat([
         c('Properties', 'Properties'), c('Open containing folder', 'Open containing folder'),
         g('Convert', 'Convert', [['Quick convert'], ['...', 'Convert with options...']]),
@@ -315,8 +316,9 @@ HS.mainItems = function () {
         { t: 'Frame rate', ic: MN.IC.rate, hint: !HS.steady ? '' : HS.auto ? 'Auto' : HS.fps + ' fps', sub: !HS.steady ? HS.fpsHelp() : HS.FPS.map(z => ({ t: z[1], on: z[0] === (HS.auto ? 'auto' : HS.fps), hint: HS.auto && z[0] === 'auto' ? HS.fps + ' fps now' : '', f: () => { window.NotifyOthers('hs_fps', z[0]); HS.setFps(z[0]); } })) },
         { t: 'Keyboard shortcuts', ic: MN.IC.keys, sub: HS.keys.items() },
         '-', { t: 'Measure DR on click', ic: MN.IC.dr, sw: dr, f: () => { window.SetProperty('HS.Tu do DR', !dr); window.NotifyOthers('hs_autodr', !dr); } },
-        { t: 'Find missing covers', ic: MN.IC.cover, sw: ac, f: () => { window.SetProperty('HS.Tu tim bia', !ac); window.NotifyOthers('hs_autocover', !ac); } },
+        { t: 'Find missing covers', ic: MN.IC.cover, sw: ac, f: () => { window.SetProperty('HS.Tu tim bia', !ac); window.NotifyOthers('hs_autocover', !ac); } }
+    ].concat(HS.yt.has ? [{ t: 'YouTube in search', ic: MN.IC.web, sw: HS.yt.want, f: () => { const on = !HS.yt.want; window.NotifyOthers('hs_yt', on); HS.yt.set(on); } }] : [], [
         '-', { t: 'foobar2000 menu', ic: MN.IC.menu, sub: roots.filter(n => tree[n]).map(n => ({ t: n, sub: rows(tree[n].kids) })) },
         { t: 'Preferences', ic: MN.IC.prefs, f: () => fb.ShowPreferences() }
-    ];
+    ]);
 };

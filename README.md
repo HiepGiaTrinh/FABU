@@ -29,6 +29,7 @@ Tải từ trang chính thức của từng tác giả. Chọn bản có hỗ tr
 | **DR Meter** (`foo_dr_meter`) | Mục "Measure dynamic range" trong menu chuột phải | [foobar2000.org](https://www.foobar2000.org/components/view/foo_dr_meter) |
 | **ASIO output** (`foo_out_asio`) | Thêm thiết bị ASIO vào nút chọn đầu ra. Shared và WASAPI Exclusive có sẵn trong foobar2000. | [foobar2000.org](https://www.foobar2000.org/components/view/foo_out_asio) |
 | **Super Audio CD Decoder** (`foo_input_sacd`) | Phát file DSD và SACD (`.dsf`, `.dff`, `.iso`) | [sourceforge.net/projects/sacddecoder](https://sourceforge.net/projects/sacddecoder/) |
+| **YouTube Source** (`foo_youtube`), từ 3.12 | Tìm và nghe YouTube Music ngay trong ô tìm kiếm. Không có thì giao diện không hiện phần YouTube. Cần chỉnh hai chỗ, xem [mục YouTube](#youtube-không-bắt-buộc). | [foobar2000.org](https://www.foobar2000.org/components/view/foo_youtube) |
 | Font **Gotham** (bản SVN) | Chữ giống bản gốc. Không có thì dùng Segoe UI. Font không kèm trong repo. | |
 
 Không cần cài: OpenLyrics, Columns UI, Spider Monkey Panel, plugin visualizer. Visualizer là một phần của giao diện này.
@@ -52,6 +53,24 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 
 **Cập nhật bản mới:** tắt foobar2000 rồi chạy lại `install.bat` của bản mới (hoặc chép đè thư mục `hiep-streaming`), không cần import lại theme. Đừng xoá thư mục cũ, vì bìa đã chọn, chỉnh giờ lời nhạc, danh sách yêu thích và số liệu Stats nằm trong đó.
 
+## YouTube (không bắt buộc)
+
+Không cần tài khoản Google, không có quảng cáo, không tải nhạc về thành file.
+
+1. Cài plugin **YouTube Source** (`foo_youtube`) như mọi plugin khác rồi khởi động lại foobar2000.
+2. Vào *Preferences > Tools > Youtube Source > Maintenance*, chọn nguồn **Managed** cho phần chương trình ngoài, bấm Apply. Plugin tự tải **yt-dlp** (khoảng 23 MB).
+3. Ở thẻ *Analysis*, dán dòng này vào ô *Extra arguments* rồi bấm Apply:
+
+   ```
+   --extractor-args youtube:skip=hls --js-runtimes node --exec "video:ping -n 5 127.0.0.1 >nul"
+   ```
+
+   Dòng này bỏ qua kiểu link hay lỗi, chờ vài giây cho link có hiệu lực (thiếu thì hay gặp lỗi 403) và dùng [Node.js](https://nodejs.org) để mở bài nhanh hơn. Không có Node.js thì vẫn chạy, chỉ chậm hơn.
+
+**Cách dùng:** gõ vào ô tìm kiếm rồi bấm **Search YouTube** ở cuối khung kết quả. Dán link bài hoặc link playlist YouTube cũng được. Bài mới mở mất khoảng 10 giây; bài kế tiếp được mở sẵn nên chuyển gần như ngay. Kéo kết quả vào playlist, thêm vào hàng đợi như nhạc trong máy.
+
+**Nên biết:** âm thanh là loại nén của YouTube, không phải lossless. Đây không phải cách nghe YouTube chính thức, điều khoản của YouTube không cho phép, bạn tự cân nhắc. YouTube đổi cách hoạt động thì có lúc không phát được cho tới khi cập nhật yt-dlp: chuột phải vào yt-dlp ở thẻ *Maintenance* > *Check for Updates*.
+
 ## Tính năng
 
 - **Màu theo bìa album** cho cả cửa sổ, khung kính bật tắt được.
@@ -63,6 +82,7 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 - **Tìm bìa** thiếu hoặc sai, có thể ghi vào file nhạc làm Front cover (luôn hỏi trước, bỏ qua WAV).
 - **Visualizer** 20 Hz đến 20 kHz có thang dB, tự giảm khung hình khi GPU bận.
 - **Tìm kiếm** cả playlist lẫn thư viện, kéo kết quả vào đúng chỗ. Ctrl+Z để hoàn tác. **Ctrl+F** ở bất kỳ khung nào: tìm trong playlist đang mở trước, không có thì ra kết quả cả thư viện; Enter phát, Esc đóng.
+- **YouTube** trong ô tìm kiếm (cần plugin riêng): Songs hoặc Videos, dán link playlist, có bìa và lời nhạc như bài trong máy.
 
 ## Dùng nhanh
 
@@ -82,12 +102,16 @@ Thêm nhạc: *File > Preferences > Media Library > Add...*
 | Khung trống hoặc "Missing component" | Chưa cài JSplitter bản x64 |
 | Khung báo không tìm thấy file | Thư mục `hiep-streaming` nằm sai chỗ (bước 6) |
 | Không có lời nhạc | Chưa cài ESLyric, hoặc chưa bật `pref.script.expose` |
+| Không thấy nút *Search YouTube* | Chưa cài `foo_youtube`, hoặc đã tắt ở nút ba gạch > *YouTube in search* |
+| Bài YouTube không mở được | Thử lại sau một phút. Vẫn không được thì cập nhật yt-dlp (xem [mục YouTube](#youtube-không-bắt-buộc)) |
 | Chữ mờ khi màn hình phóng to 125-150% | Chuột phải `foobar2000.exe` > *Properties > Compatibility > Change high DPI settings* > tích *Override high DPI scaling behavior*, chọn *Application* |
 | Visualizer giật, hoặc không chọn được *Frame rate* | *Preferences > Advanced > Tools > JSplitter > Performance*, bật *Use high-resolution timers*, rồi khởi động lại foobar2000 |
 
 ## Quyền riêng tư
 
 Giao diện có gọi mạng để tìm bìa (iTunes, Deezer, MusicBrainz, Cover Art Archive) và lời nhạc (LRCLIB, lyrics.ovh). Khi đó tên bài, nghệ sĩ hoặc album được gửi đi. Tắt tìm bìa ở nút ba gạch > *Find missing covers*. ESLyric có nguồn tìm lời riêng, chỉnh trong cài đặt của nó.
+
+YouTube chỉ được gọi khi bạn bấm *Search YouTube* hoặc phát bài YouTube, không đăng nhập. Gõ chữ vào ô tìm kiếm thì không gửi gì đi.
 
 Các file `.ps1` là script phụ: đo DR, chọn ảnh, nhận diện màn hình, lăn chuột khi đang kéo thả.
 

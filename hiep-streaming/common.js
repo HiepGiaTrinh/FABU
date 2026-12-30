@@ -422,9 +422,10 @@ HS.thumb = {
     },
     /** Bia cua h de ve o co px: ban nho neu du net, khong thi bia goc. */
     async get(h, px) {
-        if (px > this.N || !this.ready()) return HS.art(h, 0); let f = '';
+        const full = () => { const o = this.own(h); return o ? GX.LoadImageAsyncV2(window.ID, o).then(im => im || HS.art(h, 0), () => HS.art(h, 0)) : HS.art(h, 0); };      // khung khong nap covers.js cung phai thay bia da chon
+        if (px > this.N || !this.ready()) return full(); let f = '';
         try { f = await this.file(h); if (f && utils.FileExists(f)) { const im = await GX.LoadImageAsyncV2(window.ID, f); if (im) return im; } } catch (e) { f = ''; }
-        const img = await HS.art(h, 0); if (!img || !f || Math.min(img.Width, img.Height) < this.N * 1.4) return img;
+        const img = await full(); if (!img || !f || Math.min(img.Width, img.Height) < this.N * 1.4) return img;
         const s = HS.shrink(img, this.N); try { s.SaveAs(f, 'image/jpeg'); } catch (e) { console.log('HS thumb: ' + e); } return s;
     }
 };
@@ -519,6 +520,8 @@ HS.stepAnim = function (dt) {
 };
 
 // ---------- Tieu de ----------
+/** Bai YouTube: %codec% va ten file cua no chi la khuc duoi cua link. */
+const YT_TF = '$strstr(%path%,\'youtube.com/watch\')';
 const TF = {
     title: fb.TitleFormat('%title%'),
     artist: fb.TitleFormat('[%artist%]'),
@@ -526,9 +529,37 @@ const TF = {
     length: fb.TitleFormat('[%length%]'),
     folder: fb.TitleFormat('$directory_path(%path%)'),
     folderName: fb.TitleFormat('$directory(%path%)'),
-    artKey: fb.TitleFormat('$directory_path(%path%)|$if2(%album%,%filename_ext%)'),
-    quality: fb.TitleFormat('%codec%|[%__bitspersample%]|[%samplerate%]|[%bitrate%]'),
-    tech: fb.TitleFormat('%codec%[  %bitrate% kbps][  $div(%samplerate%,1000).$div($mod(%samplerate%,1000),100) kHz]')
+    artKey: fb.TitleFormat('$directory_path(%path%)|$if(' + YT_TF + ',%path%,$if2(%album%,%filename_ext%))'),
+    quality: fb.TitleFormat('$if(' + YT_TF + ',YouTube|||,%codec%|[%__bitspersample%]|[%samplerate%]|[%bitrate%])'),
+    tech: fb.TitleFormat('$if(' + YT_TF + ',YouTube,%codec%)[  %bitrate% kbps][  $div(%samplerate%,1000).$div($mod(%samplerate%,1000),100) kHz]')
+};
+
+// ---------- YouTube (youtube.js lo phan tim va phat, o khung giua) ----------
+HS.yt = {
+    PROP: 'HS.YouTube', KEY: 'www.youtube.com|', now: null,        // now: bai dang duoc mo { key, t0, est }
+    /** Co plugin foo_youtube. Khong co thi khong cho nao trong giao dien nhac toi YouTube. */
+    has: (() => { try { return !!utils.CheckComponent('foo_youtube', true); } catch (e) { return false; } })(),
+    get on() { return this.has && this.want; }, want: window.GetProperty('HS.YouTube', true) !== false,
+    set(on) { this.want = on; window.SetProperty(this.PROP, on); HS.host.emit('ytset'); },
+    is(h) { return !!h && /^(fy\+)?https?:\/\/(www\.)?youtube\.com\/watch/i.test(h.RawPath); },
+    id(h) { const m = h && /[?&]v=([\w-]{11})/.exec(h.RawPath); return m ? m[1] : ''; },
+    page(h) { return 'https://www.youtube.com/watch?v=' + this.id(h); },
+    /** Khoa bia nay la cua bai YouTube? */
+    mine(key) { return !!key && key.lastIndexOf(this.KEY, 0) === 0; },
+    MARK: 15,
+    /** Dau nho cho bai YouTube: o bo tron co tam giac phat, cung mau voi chu ben canh. */
+    mark(gr, colour, x, y, h, m) {
+        const w = Math.round(S(this.MARK) * (m || 1)), k = Math.round(S(11) * (m || 1)), t = y + Math.round((h - k) / 2), cx = x + w / 2, cy = t + k / 2, r = k * 0.27; roundRect(gr, x, t, w, k, Math.round(S(3) * (m || 1)), colour);
+        gr.SetSmoothingMode(4); gr.FillPolygon(T.rail, 0, [cx - r * 0.7, cy - r, cx - r * 0.7, cy + r, cx + r * 1.1, cy]); gr.SetSmoothingMode(0);
+    },
+    /** Da mo duoc bao nhieu phan (0-1): theo thoi gian nhung lan truoc, cham dan chu khong bao gio day truoc khi xong. */
+    part() { const n = this.now; if (!n) return 0; const e = HS.clock() - n.t0; return e < n.est ? 0.9 * e / n.est : 0.9 + 0.09 * (1 - Math.exp((n.est - e) / 6000)); },
+    left() { const n = this.now, s = n ? Math.ceil((n.est - (HS.clock() - n.t0)) / 1000) : 0; return s > 1 ? 'Opening, about ' + s + ' seconds' : 'Almost there'; },
+    /** Vong tien do o giua hop, mau nhan theo bia. */
+    ring(gr, x, y, w, h) {
+        const r = S(8), cx = x + w / 2, cy = y + h / 2, n = 40, to = Math.max(1, Math.round(n * this.part())), line = (m, c) => { const p = []; for (let i = 0; i <= m; i++) { const a = i / n * 2 * Math.PI - Math.PI / 2; p.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); } gr.DrawLines(c, Math.max(1.5, S(2)), p); };
+        gr.SetSmoothingMode(4); line(n, RGBA(255, 255, 255, 46)); line(to, T.accent); gr.SetSmoothingMode(0);
+    }
 };
 function fmtTime(sec) {
     sec = Math.max(0, Math.floor(sec || 0));
@@ -653,6 +684,7 @@ function on_notify_data(name, info) {
     if (name === 'hs_view') { HS.host.emit('view', HS.ownHandle(info)); return; }
     if (name === 'hs_pick') { HS.host.emit('pick', HS.ownHandle(info)); return; }
     if (name === 'hs_autocover') { if (typeof COV !== 'undefined') COV.setAuto(!!info); return; }
+    if (name === 'hs_yt') { HS.yt.set(!!info); return; }
     if (name === 'hs_autodr') { HS.host.emit('autodr', info); return; }
     if (name.indexOf('hs_lyr') === 0) { if (HS.lyricsNote) HS.lyricsNote(name, info); return; }
     if (name.indexOf('hs_tint') === 0) { HS.tintNote(name, info); return; }

@@ -139,8 +139,10 @@ function ctArtistItems(a, fallback) {
 }
 
 /** Đưa cả danh sách vào playlist tạm rồi phát từ bài thứ idx. */
-function ctPlayItems(items, idx) {
+/** Phat ca danh sach, bat dau tu bai idx. Bai YouTube thi mo san truoc (now: da mo xong). */
+function ctPlayItems(items, idx, now) {
     if (!items || !items.Count) return;
+    if (!now && HS.yt.has && typeof YT !== 'undefined') { const h = items[Math.min(Math.max(idx, 0), items.Count - 1)]; if (HS.yt.is(h)) { YT.open(h, () => ctPlayItems(items, idx, true)); return; } YT.stop(); }
     const pl = plman.FindOrCreatePlaylist(CT.PL_NAME, true);
     plman.UndoBackup(pl);
     plman.ClearPlaylist(pl);
@@ -158,6 +160,7 @@ function ctMenu(x, y, own, items, init) {
 }
 function ctQueueAndAppend(items, from) {
     const ap = plman.ActivePlaylist, own = [['Add to queue', () => {
+        if (HS.yt.now) YT.queued(items);
         for (let i = 0; i < items.Count; i++) plman.AddItemToPlaybackQueue(items[i]);
     }]].concat(from ? [from] : []);
     if (ap >= 0 && plman.GetPlaylistName(ap) !== CT.PL_NAME) own.push(['Add to “' + plman.GetPlaylistName(ap) + '”', () => {
@@ -646,23 +649,25 @@ class CtTrackList extends CtView {
         if (hover) icon(gr, cur && !fb.IsPaused ? ICON.pause : ICON.play, 14, T.text, x + c.idx, y, c.idxW, h);
         else if (cur) icon(gr, ICON.volume, 14, tc, x + c.idx, y, c.idxW, h);
         else { const no = this.trackNo(i), nc = sel ? T.text : ctDim(bg, true); if (no.length < 3) text(gr, no, TYPE.meta(), nc, x + c.no, y, c.noW, h, DT.R); else text(gr, no, TYPE.small(), nc, x + c.idx, y, c.idxW, h, DT.C); }
-        text(gr, d.len[i], TYPE.meta(), dim, x + c.len, y, c.lenW, h, DT.R);
+        const yt = HS.yt.has && HS.yt.mine(this.coverKey(i)), opening = yt && HS.yt.now && HS.yt.now.key === this.coverKey(i), ym = yt ? S(HS.yt.MARK + 7) : 0;
+        if (opening) HS.yt.ring(gr, x + c.len + c.lenW - S(20), y, S(20), h); else text(gr, d.len[i], TYPE.meta(), dim, x + c.len, y, c.lenW, h, DT.R);
         const loved = HS.fav.has(d.list[i]);
         if (loved || hover) HS.heart(gr, loved, 15, this.zone && this.zone.t === 'fav' ? HS.RED : dim, x + c.fav, y, c.favW, h);
         if (this.gi[r] >= 0) {
             // Bài trong nhóm: chỉ ghi nghệ sĩ khi khác với nghệ sĩ của cả nhóm.
             const other = d.art[i] && d.art[i] !== this.groups[this.gi[r]].artist ? d.art[i] : '';
-            if (!other) { text(gr, d.title[i], tf, tc, x + c.title, y, c.slimW, h); return; }
+            if (yt) HS.yt.mark(gr, dim, x + c.title, y, h);
+            if (!other) { text(gr, d.title[i], tf, tc, x + c.title + ym, y, c.slimW - ym, h); return; }
             const w = Math.min(Math.ceil(gr.CalcTextWidth(d.title[i], tf)) + S(2), Math.round(c.slimW * 0.7));
-            text(gr, d.title[i], tf, tc, x + c.title, y, w, h);
-            text(gr, other, TYPE.small(), dim, x + c.title + w + S(12), y + 1, c.slimW - w - S(12), h);
+            text(gr, d.title[i], tf, tc, x + c.title + ym, y, w, h);
+            text(gr, other, TYPE.small(), dim, x + c.title + ym + w + S(12), y + 1, c.slimW - ym - w - S(12), h);
             return;
         }
         const img = ctCover(this.host.thumbs, this.coverKey(i), () => this.handle(i), mayLoad);
         ctDrawCover(gr, img, x + c.cover, y + Math.round((CT.ROW - CT.THUMB) / 2), CT.THUMB, S(4));
         if (d.art[i]) {
             text(gr, d.title[i], tf, tc, x + c.title, y + S(7), c.titleW, S(22));
-            text(gr, d.art[i], TYPE.small(), dim, x + c.title, y + S(30), c.titleW, S(18));
+            if (yt) HS.yt.mark(gr, dim, x + c.title, y + S(30), S(18)); text(gr, d.art[i], TYPE.small(), dim, x + c.title + ym, y + S(30), c.titleW - ym, S(18));
         } else text(gr, d.title[i], tf, tc, x + c.title, y, c.titleW, CT.ROW);
         if (c.albW > 0) text(gr, d.alb[i], TYPE.small(), dim, x + c.alb, y, c.albW, CT.ROW);
     }
@@ -922,7 +927,7 @@ class CtTrackList extends CtView {
     openAlbum(i) { clearTimeout(this.peekTimer); HS.go('album', { album: ctAlbumOf(this.handle(i), this.d.list), query: '', via: this.isAr ? this.d.who : null }); }
     play(i) {
         if (i < 0 || i >= this.d.n) return;
-        if (this.isPl) plman.ExecutePlaylistDefaultAction(this.d.pl, i); else ctPlayItems(this.d.list, i);
+        if (!this.isPl) ctPlayItems(this.d.list, i); else if (HS.yt.has && typeof YT !== 'undefined') YT.playRow(this.d.pl, i); else plman.ExecutePlaylistDefaultAction(this.d.pl, i);
     }
     wheel(step) { this.scroll.by(-step * 3 * CT.ROW); }
 
@@ -1023,6 +1028,7 @@ class CtTrackList extends CtView {
         if (name === 'track') this.updatePlaying(true);
         else if (name === 'now' || name === 'state') this.updatePlaying(false);
         else if (name === 'metadb') { if (this.tagsChanged(a)) this.later(250); }
+        else if (name === 'ytstep') { const n = HS.yt.now, k = n ? n.key : this.ytWas; this.ytWas = k; if (this.shown && k) for (let r = Math.max(0, this.rowAt(this.scroll.offset - this.heroH - CT.HEAD)); r < this.count && this.rowY(r) < this.y + this.h; r++) if (this.d.key[this.idxAt(r)] === k) this.repaintRow(r); }
         else if (name === 'library') { if (this.isAr) { if (this.d.who) [this.d.who].concat(this.d.who.parts).forEach(p => { p.items = null; }); this.later(1000); } else if (this.kind === 'folder') this.later(1000); }
         else if (!this.isPl) return;
         else if (name === 'look') { this.dress(); if (this.shown) this.repaint(); }

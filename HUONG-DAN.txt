@@ -23,6 +23,8 @@ TUỲ CHỌN
 - DR Meter (foo_dr_meter): mục "Measure dynamic range" trong menu chuột phải.
 - ASIO output (foo_out_asio): thêm thiết bị ASIO vào nút chọn đầu ra.
 - Super Audio CD Decoder (foo_input_sacd): phát DSD và SACD.
+- YouTube Source (foo_youtube, từ 3.12): tìm và nghe YouTube Music trong ô tìm
+  kiếm. Xem mục YOUTUBE bên dưới.
 - Font SVN-Gotham: giống hệt bản gốc. Không có thì dùng Segoe UI.
 Không cần OpenLyrics, Columns UI hay plugin visualizer.
 
@@ -50,6 +52,20 @@ không cần import lại theme.
 Đừng xoá thư mục cũ: bìa đã chọn, yêu thích và Stats nằm trong đó.
 
 Thư viện nhạc: File > Preferences > Media Library > Add... thư mục nhạc.
+
+
+YOUTUBE (không bắt buộc)
+------------------------
+1. Cài plugin foo_youtube, khởi động lại foobar2000.
+2. Preferences > Tools > Youtube Source > Maintenance: chọn nguồn Managed,
+   bấm Apply. Plugin tự tải yt-dlp (khoảng 23 MB).
+3. Thẻ Analysis, ô Extra arguments, dán nguyên dòng này rồi bấm Apply:
+--extractor-args youtube:skip=hls --js-runtimes node --exec "video:ping -n 5 127.0.0.1 >nul"
+Dùng: gõ vào ô tìm kiếm rồi bấm "Search YouTube", hoặc dán link YouTube.
+Bài đầu mở mất khoảng 10 giây, bài kế tiếp được mở sẵn.
+Không phát được: thử lại sau một phút, rồi cập nhật yt-dlp (chuột phải vào
+yt-dlp ở thẻ Maintenance > Check for Updates).
+Tắt phần này: nút ba gạch > YouTube in search.
 
 
 DÙNG NHANH

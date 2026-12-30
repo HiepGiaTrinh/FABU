@@ -7,18 +7,18 @@ const SPEC_GROUPS = [
         ['Track', '[%tracknumber%][ / %totaltracks%]'], ['Disc', '[%discnumber%][ / %totaldiscs%]'], ['Comment', '[%comment%]']
     ]],
     ['Audio', [
-        ['Format', '%codec%[  %codec_profile%]'], ['Encoding', '[%__encoding%]'], ['Sample rate', '[%samplerate% Hz]'],
+        ['Format', '$if(' + YT_TF + ',YouTube,%codec%[  %codec_profile%])'], ['Encoding', '[%__encoding%]'], ['Sample rate', '[%samplerate% Hz]'],
         ['Bit depth', '[%__bitspersample% bit]'], ['Bitrate', '[%bitrate% kbps]'], ['Channels', '[%channels%]'], ['Duration', '[%length%]'],
         ['Dynamic range', ''], ['Album DR', '[%album dynamic range%]'],
         ['Track gain', '[%replaygain_track_gain%]'], ['Album gain', '[%replaygain_album_gain%]'], ['Peak', '[%replaygain_track_peak%]'], ['Encoder', '[%__tool%]']
     ]],
     ['File', [
-        ['File name', '%filename_ext%'], ['Folder', '$directory_path(%path%)'], ['Size', '[%filesize_natural%]'], ['Modified', '[%last_modified%]']
+        ['File name', '$if(' + YT_TF + ',,%filename_ext%)'], ['Folder', '$if(' + YT_TF + ',,$directory_path(%path%))'], ['Size', '[%filesize_natural%]'], ['Modified', '[%last_modified%]']
     ]]
 ].map(g => [g[0], g[1].map(r => [r[0], r[1] && fb.TitleFormat(r[1])])]);
 const HAS_DR = typeof DR !== 'undefined';
 function drText(h) {
-    const r = HAS_DR ? DR.get(h) : null; if (!r) return '';
+    const r = HAS_DR && !HS.yt.is(h) ? DR.get(h) : null; if (!r) return '';
     return r.busy ? 'Measuring…' : r.error ? r.error : 'DR' + r.value + (r.own ? ' (measured)' : '');
 }
 
@@ -169,7 +169,7 @@ class Specs extends Component {
 class SpecStrip extends Component {
     constructor(onToggle) {
         super(); this.onToggle = onToggle; this.open = false; this.peek = null; this.over = false; this.items = [];
-        this.tf = ['%codec%', '[%__bitspersample% bit]', '[$div(%samplerate%,1000).$div($mod(%samplerate%,1000),100) kHz]', '[%bitrate% kbps]'].map(f => fb.TitleFormat(f));
+        this.tf = ['$if(' + YT_TF + ',YouTube,%codec%)', '[%__bitspersample% bit]', '[$div(%samplerate%,1000).$div($mod(%samplerate%,1000),100) kHz]', '[%bitrate% kbps]'].map(f => fb.TitleFormat(f));
     }
     setPeek(h) { this.peek = h; this.build(); }
     build() {
