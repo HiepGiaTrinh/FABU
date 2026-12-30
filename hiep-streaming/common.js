@@ -724,7 +724,8 @@ function on_notify_data(name, info) {
     if (name === 'hs_dragon') { if (HS.dragLive && !info) HS.dragOff = Date.now(); HS.dragLive = !!info; return; }
     if (name === 'hs_dragask') { if (HS.dragItems) { window.NotifyOthers('hs_dragfrom', JSON.stringify({ pl: HS.dragFromPl, at: HS.dragAt || [] })); window.NotifyOthers('hs_dragitems', HS.dragItems); } return; }
     if (name === 'hs_dragfrom') { HS.dragFrom = JSON.parse(info); return; }
-    if (name === 'hs_dragitems') { HS.host.emit('dragitems', info, HS.dragFrom); return; }
+    if (name === 'hs_flick') { if (!info) { HS.flick = null; clearTimeout(HS.flickT); } else if (HS.dragSeen()) window.NotifyOthers('hs_flick', false); else HS.flick = { t: HS.clock(), src: false, up: false }; return; }
+    if (name === 'hs_dragitems') { if (HS.flickPut) { const f = HS.flickPut; HS.flickPut = null; f(info); return; } HS.host.emit('dragitems', info, HS.dragFrom); return; }
     if (name === 'hs_queuefrom') { HS.host.emit('queuefrom', info, HS.dragFrom); return; }
     if (name === 'hs_queuedrop') { HS.host.emit('queuedrop'); return; }
     if (name === 'hs_dragwheel') { HS.dragWheel(+info); return; }
@@ -761,17 +762,43 @@ HS.dragMine = function () { return HS.dragLive || Date.now() - HS.dragOff < 1500
 HS.dragPl = -1;         // playlist nguon neu dang keo bai ngay trong panel nay
 HS.dragItems = null;     // cac bai dang keo tu panel nay; khung hang doi hoi xin khi tha vao do (hs_dragask)
 HS.dragAt = null;        // vi tri cua chung trong playlist HS.dragPl
+/** Hinh di theo con tro. Co bai YouTube thi KHONG de foobar2000 tu lay bia: no dung ca giao dien cho plugin len mang (10 giay moi lan keo); dung bia nho dang co san. */
+HS.dragLook = function (items) {
+    const o = { show_text: true, use_album_art: true, use_theming: true }; if (!HS.yt.has) return o;
+    const at = TF.folder.EvalWithMetadbs(items).indexOf('www.youtube.com'); if (at < 0) return o; o.use_album_art = false;
+    const key = HS.artKey(items[at]); HS.host.items.forEach(c => [c.covers, c.thumbs].forEach(k => { const im = k && k.map && k.map.get(key); if (im && !o.custom_image) o.custom_image = im; })); return o;
+};
 /** Keo cac bai ra ngoai. Lenh nay chi tra ve khi da tha chuot. */
 HS.startDrag = function (items, name, pl, at) {
     if (!items || !items.Count) return;
     HS.dragName = name || ''; HS.dragPl = pl === undefined ? -1 : pl; HS.dragFromPl = HS.dragPl; HS.dragItems = items; HS.dragAt = at || null;
     window.NotifyOthers('hs_drag', HS.dragName); HS.dragLive = true; window.NotifyOthers('hs_dragon', true);
-    HS.wheelHelp();
-    try { fb.DoDragDrop(window.ID, items, 1 | 4, { show_text: true, use_album_art: true, use_theming: true }); } catch (e) { console.log('HS drag: ' + e); }
+    const t = HS.clock(), down = utils.IsKeyPressed(1) || utils.IsKeyPressed(2); let r = 0; HS.dragOk = false; HS.flick = HS.flickPut = null;        // 2: nguoi thuan tay trai doi nut chuot
+    if (down) { HS.wheelHelp(); try { r = fb.DoDragDrop(window.ID, items, 1 | 4, HS.dragLook(items)); } catch (e) { r = 1; console.log('HS drag: ' + e); } }
+    if (!down || (!r && HS.clock() - t < 700 && !HS.dragSeen() && !utils.IsKeyPressed(0x1B) && !utils.IsKeyPressed(1) && !utils.IsKeyPressed(2))) { HS.flick = { t: HS.clock(), src: true, up: !down }; if (down) window.NotifyOthers('hs_flick', true); }
     HS.host.captured = null; HS.dragLive = false; window.NotifyOthers('hs_dragon', false);
     // on_drag_drop cua chinh panel nay co the chay sau DoDragDrop
     setTimeout(() => { HS.dragName = ''; if (HS.dragItems === items) HS.dragPl = -1; window.NotifyOthers('hs_drag', ''); HS.host.dragEnd(); }, 300);
     setTimeout(() => { if (HS.dragItems === items) HS.dragItems = HS.dragAt = null; }, 2000);        // khung hang doi co the hoi xin sau khi da tha
+};
+/**
+ * Keo that nhanh: nut chuot nha ra truoc khi co khung nao kip bao "tha duoc" thi JSplitter huy cu keo, khong goi on_drag_drop.
+ * Khi do tu tha giup tai cho chuot vua nha: khung nao thay chuot truoc tien (trong 220 ms) thi nhan. up: con doi tin nha chuot cua chinh khung nay.
+ */
+HS.flick = null; HS.flickT = 0; HS.flickPut = null; HS.dragOk = false; HS.droppedAt = -1e9;
+/** Khung nay dang (hoac vua) nhan cu keo theo cach thuong. */
+HS.dragSeen = function () { return HS.dragOk || HS.clock() - HS.droppedAt < 700; };
+/** Chuot vua hien ra o (x, y) cua khung nay. true: da nhan lam cho tha. */
+HS.flickAt = function (x, y, up) {
+    const f = HS.flick; if (!f) return false; if (HS.clock() - f.t > 220) { HS.flick = null; return false; } if (f.up && !up) return true;
+    if (x < 0 || y < 0 || x >= window.Width || y >= window.Height) { if (f.up) { f.up = false; f.t = HS.clock(); window.NotifyOthers('hs_flick', true); } return true; }      // nha o khung khac
+    HS.flick = null; window.NotifyOthers('hs_flick', false); clearTimeout(HS.flickT); HS.flickT = setTimeout(() => HS.flickDrop(x, y, f.src), 30); return true;        // cho mot nhip: khung khac co the bao da nhan roi
+};
+HS.flickDrop = function (x, y, src) {
+    const H = HS.host, act = () => ({ Effect: 1, IsInternal: src, Text: '', Playlist: -1, Base: 0, ToSelect: false }), a = act(), d = act();
+    H.dragAt(a, x, y); if (!a.Effect) { H.dragEnd(); HS.dragOk = false; return; } H.dragAt(d, x, y, true); if (!d.Effect || d.Playlist < 0) return;      // Effect 0: khung do da tu lam (doi cho, hang doi)
+    const put = l => { if (l && l.Count) plman.InsertPlaylistItems(d.Playlist, d.Base, l, d.ToSelect); };
+    if (src) put(HS.dragItems); else { HS.flickPut = put; window.NotifyOthers('hs_dragask', ''); }
 };
 /** Trong luc keo tha, Windows giu con lan khong bao cho foobar. wheel.ps1 chay ngam, nghe con lan roi chuyen vao khung duoi con tro; tu thoat khi nha chuot. */
 HS.wheelHelp = function () {
@@ -1194,7 +1221,7 @@ HS.host = {
         const c = this.at(x, y); if (this.dragOn && this.dragOn !== c) this.dragOn.dragLeave();
         this.dragOn = c; this.dx = x; this.dy = y;
         if (c && c.dragOver) { try { c.dragOver(a, x, y, !!drop); } catch (e) { a.Effect = 0; console.log('HS drop: ' + e); } } else a.Effect = 0;
-        if (drop) this.dragEnd();
+        HS.dragOk = !drop && !!a.Effect; if (drop) { HS.droppedAt = HS.clock(); this.dragEnd(); }
     },
     dragEnd() { const c = this.dragOn; this.dragOn = null; if (c) c.dragLeave(); },
     /** Vung trong tren cung: keo de di chuyen cua so. */
@@ -1220,6 +1247,7 @@ HS.draw = function (gr) {
     HS.pan.paint(gr);
 };
 function on_mouse_move(x, y, mask) {
+    if (HS.flick && HS.flickAt(x, y)) return;
     [x, y] = HS.frame.pull(x, y);
     const H = HS.host; if (x === H.mx && y === H.my) return; H.mx = x; H.my = y; HS.watchSide(true);
     if (HS.pan.on) { HS.pan.move(y); return; }
@@ -1236,7 +1264,10 @@ function on_mouse_lbtn_down(x, y, mask) {
     if (HS.pan.on) { HS.pan.stop(); H.captured = new Component(); return; }
     if (H.grab(x, y)) { setFocusTo(null); fb.Window.MoveStart(); return; }
     H.captured = H.at(x, y); setFocusTo(H.captured); if (H.captured) H.captured.down(x, y, mask); }
-function on_mouse_lbtn_up(x, y, mask) { [x, y] = HS.frame.pull(x, y); const H = HS.host, c = H.captured || H.at(x, y); H.captured = null; if (c) c.up(x, y, mask); }
+function on_mouse_lbtn_up(x0, y0, mask) {
+    if (HS.flick && HS.flickAt(x0, y0, true)) return; const [x, y] = HS.frame.pull(x0, y0), H = HS.host, k = H.captured;
+    if (k && Math.abs(x - H.mx) + Math.abs(y - H.my) > S(6)) { k.move(x, y, mask | 1); if (HS.flick) { HS.flickAt(x0, y0, true); return; } }      // chuot di xa roi nha ma chua kip co tin di chuyen nao
+    const c = H.captured || H.at(x, y); H.captured = null; if (c) c.up(x, y, mask); }
 function on_mouse_lbtn_dblclk(x, y, mask) {
     [x, y] = HS.frame.pull(x, y); const H = HS.host;
     if (HS.menuShut && HS.clock() - HS.menuShut < 500) { H.captured = new Component(); return; }   // cu bam dau vua dong menu
@@ -1281,7 +1312,7 @@ function on_mouse_mbtn_up() { HS.pan.up(); }
 function on_mouse_mbtn_dblclk(x, y) { on_mouse_mbtn_down(x, y); }
 function on_drag_enter(a, x, y) { HS.host.dragAt(a, x, y); }
 function on_drag_over(a, x, y) { HS.host.dragAt(a, x, y); }
-function on_drag_leave() { HS.host.dragEnd(); }
+function on_drag_leave() { HS.dragOk = false; HS.host.dragEnd(); }
 function on_drag_drop(a, x, y) { HS.host.dragAt(a, x, y, true); }
 /** Lan chuot khi dang keo do ngang khung nay: cuon phan duoi con tro. Cho tha tu tinh lai o lan on_drag_over ke tiep (Windows goi lien tuc). */
 HS.dragWheel = function (step) { const H = HS.host, c = H.dragOn; if (!c) return false; c.wheel(step, H.dx, H.dy); return true; };
