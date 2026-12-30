@@ -10,7 +10,7 @@
 const YT = {
     API: 'https://music.youtube.com/youtubei/v1/', FILTER: { songs: 'EgWKAQIIAWoKEAkQBRAKEAMQBA==', videos: 'EgWKAQIQAWoKEAkQChAFEAMQBA==' },
     FRESH: 5 * 36e5, KEEP: 9, SLOW: 45000, STEP: 100,        // plugin nho 10 bai da mo, link song 6 gio
-    warmed: new Map(), busy: new Map(), pics: new Map(), jobs: new Map(), saving: new Set(), later: [], ticket: 0, tick: 0, at: 0, len: 0, tried: '',
+    warmed: new Map(), busy: new Map(), pics: new Map(), jobs: new Map(), saving: new Set(), later: [], rest: 0, ticket: 0, tick: 0, at: 0, len: 0, tried: '',
 
     // ---------- Hoi YouTube ----------
     async ask(path, body) {
@@ -53,13 +53,19 @@ const YT = {
     },
 
     // ---------- Thanh bai cua foobar2000 ----------
-    url(t) { const e = encodeURIComponent, f = (n, v) => v ? '&fb2k_' + n + '=' + e(v) : ''; return 'https://www.youtube.com/watch?v=' + t.id + f('title', t.title) + f('artist', t.artist) + f('album', t.album) + (t.secs ? '&fb2kx_length=' + t.secs : ''); },
+    /**
+     * Duong dan goc cua foo_youtube ("fy+"): plugin nhan ngay (40 ms cho ca danh sach), ten va do dai co san, KHONG goi mang.
+     * Dua link https binh thuong thi plugin mo trang cua tung video: cham, va mo don dap thi YouTube chan tam ca mang ("not a bot").
+     */
+    url(t) {
+        const e = v => encodeURIComponent(v).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()).replace(/%20/g, '+'), f = (n, v) => v ? 'fb2k_' + n + '=' + e(v) + '&' : '';
+        return 'fy+https://www.youtube.com/watch?' + f('album', t.album) + f('artist', t.artist) + f('title', t.title) + 'v=' + t.id + (t.secs ? '&fb2kx_length=' + t.secs : '');
+    },
     /** Tao bai tu ket qua; khong tai gi ve. Tra ve Map ma video -> bai. */
-    async handles(list) {
+    handles(list) {
         list.forEach(t => YT.pics.set(t.id, t.pic)); while (YT.pics.size > 400) YT.pics.delete(YT.pics.keys().next().value);
-        // moi bai mot lan goi: plugin lam lan luot trong mot lan goi (0,3 giay mot bai) nhung chay song song giua cac lan goi
-        const out = new Map(), one = t => new Promise((ok, no) => { const id = fb.AddLocationsAsync([YT.url(t)]); YT.jobs.set(id, ok); setTimeout(() => { if (YT.jobs.delete(id)) no(new Error('No answer from foo_youtube')); }, 20000); });
-        for (let i = 0; i < list.length; i += 40) (await Promise.all(list.slice(i, i + 40).map(one))).forEach(m => m.forEach((h, id) => out.set(id, h))); return out;
+        if (!list.length) return Promise.resolve(new Map());
+        return new Promise((ok, no) => { const id = fb.AddLocationsAsync(list.map(YT.url)); YT.jobs.set(id, ok); setTimeout(() => { if (YT.jobs.delete(id)) no(new Error('No answer from foo_youtube')); }, 20000); });
     },
     added(id, l) { const ok = YT.jobs.get(id); if (!ok) return; YT.jobs.delete(id); const m = new Map(); for (let i = 0; i < l.Count; i++) m.set(HS.yt.id(l[i]), l[i]); ok(m); },
 
@@ -99,13 +105,17 @@ const YT = {
         YT.stop(); YT.later = []; const t = YT.ticket, key = HS.artKey(h), title = TF.title.EvalWithMetadb(h); YT.keep([h]);
         if (YT.ready(h)) { go(); return; }
         HS.yt.now = { key, t0: HS.clock(), est: YT.guess() }; YT.spin = setInterval(() => HS.host.emit('ytstep'), YT.STEP); HS.host.emit('ytstep');
-        YT.warm(h).then(() => { if (t !== YT.ticket) return; YT.stop(); go(); }, e => { console.log('HS YouTube: ' + title + ': ' + e); if (t !== YT.ticket) return; YT.stop(); YT.fail(title, e.quick); });
+        YT.warm(h).then(() => { if (t !== YT.ticket) return; YT.stop(); go(); }, e => { console.log('HS YouTube: ' + title + ': ' + e); if (t !== YT.ticket) return; YT.stop(); YT.fail(title, e.quick, HS.yt.id(h)); });
     },
     /** Bai duoc xep vao hang doi trong luc cho mo: foobar2000 bo ca hang doi khi mot bai khac duoc bam phat, nen phai xep lai. */
     queued(l) { if (HS.yt.now) for (let i = 0; i < l.Count; i++) YT.later.push(l[i]); },
     requeue() { const l = YT.later; YT.later = []; if (l.length) setTimeout(() => { const q = plman.GetPlaybackQueueContents(); l.forEach(h => { if (!q.some(e => e.Handle.Compare(h))) plman.AddItemToPlaybackQueue(h); }); }, 300); },
-    fail(title, quick) {
-        HS.host.emit('toast', quick ? { text: 'YouTube needs yt-dlp. Set it to Managed under Youtube Source, Maintenance', label: 'Open Preferences', act: () => fb.ShowPreferences() } : { text: 'YouTube did not open “' + title + '”. Try again in a minute' });
+    /** Bao loi cho dung nguyen nhan. YouTube co the chan tam mot mang goi qua nhieu: khi do chi co cach cho, va thoi mo san bai ke. */
+    async fail(title, quick, id) {
+        YT.rest = Date.now() + 10 * 60000;
+        if (quick) { HS.host.emit('toast', { text: 'YouTube needs yt-dlp. Set it to Managed under Youtube Source, Maintenance', label: 'Open Preferences', act: () => fb.ShowPreferences() }); return; }
+        let full = false; try { const r = await http.RequestAsync('https://www.youtube.com/watch?v=' + id, { Timeout: 8000 }).Result; full = r.Status === 429 || /google\.com\/sorry/.test(r.Url); } catch (e) { }
+        HS.host.emit('toast', { text: full ? 'YouTube is limiting this connection for now. Try again in a few hours' : 'YouTube did not open “' + title + '”. Try again in a minute' });
     },
     /** Thoi mo bai dang cho. */
     stop() { YT.ticket++; clearInterval(YT.spin); if (HS.yt.now) { HS.yt.now = null; HS.host.emit('ytstep'); } },
@@ -124,8 +134,8 @@ const YT = {
     },
     /** Bai dang phat duoc 8 giay thi mo san bai ke: qua nhung bai chi luot qua. */
     ahead(t) {
-        YT.at = t; if (!HS.yt.has || t < 8 || HS.yt.now || YT.busy.size) return; const h = YT.next(); if (!HS.yt.is(h) || YT.ready(h)) return;
-        const id = HS.yt.id(h); if (YT.tried === id) return; YT.tried = id; const own = HS.ownHandle(h); YT.keep([own]); YT.warm(own).catch(e => console.log('HS YouTube ahead: ' + e));
+        YT.at = t; if (!HS.yt.has || t < 8 || HS.yt.now || YT.busy.size || Date.now() < YT.rest) return; const h = YT.next(); if (!HS.yt.is(h) || YT.ready(h)) return;
+        const id = HS.yt.id(h); if (YT.tried === id) return; YT.tried = id; const own = HS.ownHandle(h); YT.keep([own]); YT.warm(own).catch(e => { YT.rest = Date.now() + 10 * 60000; console.log('HS YouTube ahead: ' + e); });
     },
     /** Sang bai: nguoi dung chu dong nghe bai khac thi thoi mo; bai cu het tu nhien thi van cho. */
     track() {

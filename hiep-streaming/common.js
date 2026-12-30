@@ -546,12 +546,14 @@ HS.yt = {
     page(h) { return 'https://www.youtube.com/watch?v=' + this.id(h); },
     /** Khoa bia nay la cua bai YouTube? */
     mine(key) { return !!key && key.lastIndexOf(this.KEY, 0) === 0; },
-    MARK: 15,
+    MARK: 15, RED: RGB(255, 0, 0),
     /** Dau nho cho bai YouTube: o bo tron co tam giac phat, cung mau voi chu ben canh. */
-    mark(gr, colour, x, y, h, m) {
+    mark(gr, colour, x, y, h, m, tri) {
         const w = Math.round(S(this.MARK) * (m || 1)), k = Math.round(S(11) * (m || 1)), t = y + Math.round((h - k) / 2), cx = x + w / 2, cy = t + k / 2, r = k * 0.27; roundRect(gr, x, t, w, k, Math.round(S(3) * (m || 1)), colour);
-        gr.SetSmoothingMode(4); gr.FillPolygon(T.rail, 0, [cx - r * 0.7, cy - r, cx - r * 0.7, cy + r, cx + r * 1.1, cy]); gr.SetSmoothingMode(0);
+        gr.SetSmoothingMode(4); gr.FillPolygon(tri || T.rail, 0, [cx - r * 0.7, cy - r, cx - r * 0.7, cy + r, cx + r * 1.1, cy]); gr.SetSmoothingMode(0);
     },
+    /** Logo YouTube mau do, cho nut tim va tieu de phan ket qua. */
+    logo(gr, x, y, h, m) { this.mark(gr, this.RED, x, y, h, m, RGB(255, 255, 255)); },
     /** Da mo duoc bao nhieu phan (0-1): theo thoi gian nhung lan truoc, cham dan chu khong bao gio day truoc khi xong. */
     part() { const n = this.now; if (!n) return 0; const e = HS.clock() - n.t0; return e < n.est ? 0.9 * e / n.est : 0.9 + 0.09 * (1 - Math.exp((n.est - e) / 6000)); },
     left() { const n = this.now, s = n ? Math.ceil((n.est - (HS.clock() - n.t0)) / 1000) : 0; return s > 1 ? 'Opening, about ' + s + ' seconds' : 'Almost there'; },

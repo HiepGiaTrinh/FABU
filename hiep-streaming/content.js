@@ -99,10 +99,10 @@ function ctDescribe(key, count, albums, artists) {
 }
 /** Album chứa một bài bất kỳ (cùng thư mục), không cần chờ dựng xong danh mục. */
 function ctAlbumOf(handle, fallback) {
-    const key = TF.folder.EvalWithMetadb(handle);
+    const key = TF.folder.EvalWithMetadb(handle), web = HS.yt.is(handle), own = web ? TF.album.EvalWithMetadb(handle) : '';      // bai YouTube deu chung mot "thu muc": gom theo ten album
     const pick = list => {
-        const out = fb.CreateHandleList(), f = TF.folder.EvalWithMetadbs(list);
-        for (let i = 0; i < f.length; i++) if (f[i] === key) out.Add(list[i]);
+        const out = fb.CreateHandleList(), f = TF.folder.EvalWithMetadbs(list), al = web ? TF.album.EvalWithMetadbs(list) : f;
+        for (let i = 0; i < f.length; i++) if (f[i] === key && (!web || (own ? al[i] === own : list[i].Compare(handle)))) out.Add(list[i]);
         return out;
     };
     let items = pick(fb.GetLibraryItems());
@@ -435,7 +435,7 @@ class CtTrackList extends CtView {
         else {
             this.loose = false;
             const folders = d.alb.some(a => !a) ? TF.folder.EvalWithMetadbs(d.list) : [];
-            const key = i => d.alb[i] || '\0' + folders[i];
+            const key = i => d.alb[i] || '\0' + folders[i] + (folders[i] === 'www.youtube.com' ? i : '');        // video YouTube khong co album: moi bai rieng mot dong
             for (let from = 0, to; from < n; from = to) {
                 const k = key(from), ar = new Map();
                 for (to = from; to < n && key(to) === k; to++) ctBump(ar, d.art[to]);

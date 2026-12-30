@@ -67,9 +67,9 @@ Không cần tài khoản Google, không có quảng cáo, không tải nhạc v
 
    Dòng này bỏ qua kiểu link hay lỗi, chờ vài giây cho link có hiệu lực (thiếu thì hay gặp lỗi 403) và dùng [Node.js](https://nodejs.org) để mở bài nhanh hơn. Không có Node.js thì vẫn chạy, chỉ chậm hơn.
 
-**Cách dùng:** gõ vào ô tìm kiếm rồi bấm **Search YouTube** ở cuối khung kết quả. Dán link bài hoặc link playlist YouTube cũng được. Bài mới mở mất khoảng 10 giây; bài kế tiếp được mở sẵn nên chuyển gần như ngay. Kéo kết quả vào playlist, thêm vào hàng đợi như nhạc trong máy.
+**Cách dùng:** gõ vào ô tìm kiếm rồi bấm **Search YouTube** ngay trên đầu khung kết quả. Dán link bài hoặc link playlist YouTube cũng được. Bài mới mở mất khoảng 10 giây; bài kế tiếp được mở sẵn nên chuyển gần như ngay. Kéo kết quả vào playlist, thêm vào hàng đợi như nhạc trong máy.
 
-**Nên biết:** âm thanh là loại nén của YouTube, không phải lossless. Đây không phải cách nghe YouTube chính thức, điều khoản của YouTube không cho phép, bạn tự cân nhắc. YouTube đổi cách hoạt động thì có lúc không phát được cho tới khi cập nhật yt-dlp: chuột phải vào yt-dlp ở thẻ *Maintenance* > *Check for Updates*.
+**Nên biết:** âm thanh là loại nén của YouTube, không phải lossless. Đây không phải cách nghe YouTube chính thức, điều khoản của YouTube không cho phép, bạn tự cân nhắc. YouTube đổi cách hoạt động thì có lúc không phát được cho tới khi cập nhật yt-dlp: chuột phải vào yt-dlp ở thẻ *Maintenance* > *Check for Updates*. Mở quá nhiều bài trong thời gian ngắn thì YouTube có thể chặn tạm mạng của bạn (báo *YouTube is limiting this connection*): chỉ cần đợi vài giờ.
 
 ## Tính năng
 
@@ -103,7 +103,7 @@ Không cần tài khoản Google, không có quảng cáo, không tải nhạc v
 | Khung báo không tìm thấy file | Thư mục `hiep-streaming` nằm sai chỗ (bước 6) |
 | Không có lời nhạc | Chưa cài ESLyric, hoặc chưa bật `pref.script.expose` |
 | Không thấy nút *Search YouTube* | Chưa cài `foo_youtube`, hoặc đã tắt ở nút ba gạch > *YouTube in search* |
-| Bài YouTube không mở được | Thử lại sau một phút. Vẫn không được thì cập nhật yt-dlp (xem [mục YouTube](#youtube-không-bắt-buộc)) |
+| Bài YouTube không mở được | Báo *limiting this connection* thì đợi vài giờ. Trường hợp khác thì thử lại sau một phút. Vẫn không được thì cập nhật yt-dlp (xem [mục YouTube](#youtube-không-bắt-buộc)) |
 | Chữ mờ khi màn hình phóng to 125-150% | Chuột phải `foobar2000.exe` > *Properties > Compatibility > Change high DPI settings* > tích *Override high DPI scaling behavior*, chọn *Application* |
 | Visualizer giật, hoặc không chọn được *Frame rate* | *Preferences > Advanced > Tools > JSplitter > Performance*, bật *Use high-resolution timers*, rồi khởi động lại foobar2000 |
 

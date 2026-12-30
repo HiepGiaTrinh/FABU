@@ -4,7 +4,7 @@
  * Ba phan: album khop ten, bai trong playlist dang mo, bai o noi khac (thu vien va cac playlist con lai).
  * Mo bang phim tat (HS.nav.near): bai trong playlist dang mo len dau, bai khop nhat duoc chon san va playlist cuon toi do; khong co thi con lai ket qua cua thu vien.
  *
- * Co plugin YouTube (youtube.js) thi duoi cung co nut "Search YouTube"; bam vao hoac Enter thi ket qua cua YouTube len dau danh sach.
+ * Co plugin YouTube (youtube.js) thi ngay duoi tieu de co nut "Search YouTube"; bam vao hoac Enter thi ket qua cua YouTube len dau danh sach.
  */
 /** Dong khong chon duoc: tieu de, dong cho, loi nhan. */
 const fdMute = r => r.sec === 'head' || r.sec === 'wait' || r.sec === 'note';
@@ -23,7 +23,7 @@ class FindPop extends Component {
     static get room() { const k = HS.frame.card; return k ? k.w : window.Width; }
     static fits() { return FindPop.room >= FD.MIN; }
     get width() { return this.on ? Math.max(S(300), Math.min(S(460), Math.round(FindPop.room * 0.42))) : 0; }
-    get top() { return S(74); }
+    get top() { return S(74) + (this.canAsk ? S(56) : 0); }
     /** Doi tu khoa; rong thi dong. */
     set(q) {
         q = FindPop.fits() ? String(q || '').trim() : ''; const near = !!q && !!HS.nav.near; if (q === this.query && near === this.near) return; this.query = q; this.near = this.auto = near; this.shown = ''; this.words = ctWords(q); const on = this.words.length > 0;
@@ -39,7 +39,7 @@ class FindPop extends Component {
     close() { HS.go(HS.nav.view, { query: '' }); }
     layout() { if (this.w > 0) this.frame(); }
     frame() { this.card = { x: this.x, y: this.y, w: this.w, h: this.h }; const c = this.card, t = this.top; this.scroll.set(this.listH + S(12), this.viewH, { x: c.x + c.w - S(13), y: c.y + t, w: S(12), h: Math.max(1, this.viewH - S(8)) }); }
-    get viewH() { return Math.max(1, this.h - this.top - (this.canAsk ? S(64) : 0)); }
+    get viewH() { return Math.max(1, this.h - this.top); }
 
     // ---------- Danh muc ----------
     /** Thu vien + cac playlist, moi bai mot lan; chia nhip de go chu khong khung. Danh muc cu van dung toi khi ban moi xong. */
@@ -76,7 +76,7 @@ class FindPop extends Component {
         if (this.near) putHere(); if (tops.length) { head('Albums', ''); tops.forEach(a => out.push(a)); } if (!this.near) putHere();
         if (away.length) { head('Library and other playlists', ctNum(away.length)); away.forEach(r => out.push(r)); }
         const Y = HS.yt.on ? this.yt : null; if (Y) {      // nguoi dung vua hoi YouTube: ket qua cua no len dau
-            const y = [{ sec: 'head', t: 'YouTube', n: Y.link && Y.rows.length ? ctNum(Y.rows.length) : '', tabs: !Y.link }]; if (Y.state === 'wait') for (let i = 0; i < 4; i++) y.push({ sec: 'wait', n: i }); else if (Y.rows.length) Y.rows.forEach(r => y.push(r));
+            const y = [{ sec: 'head', t: 'YouTube', logo: true, n: Y.link && Y.rows.length ? ctNum(Y.rows.length) : '', tabs: !Y.link }]; if (Y.state === 'wait') for (let i = 0; i < 4; i++) y.push({ sec: 'wait', n: i }); else if (Y.rows.length) Y.rows.forEach(r => y.push(r));
             else y.push(Y.state === 'error' ? { sec: 'note', t: 'YouTube did not answer', s: 'Check the internet connection, then try again' } : Y.link ? { sec: 'note', t: 'This link has nothing to play', s: 'It may be private or removed' } : { sec: 'note', t: 'No ' + this.ytMode + ' found', s: this.ytMode === 'songs' ? 'Try Videos, or fewer words' : 'Try Songs, or fewer words' }); out.unshift.apply(out, y);
         }
         this.rows = out; this.stack();
@@ -92,7 +92,7 @@ class FindPop extends Component {
     stack() { let y = 0; this.rows.forEach(r => { r.y = y; r.hh = r.sec === 'head' ? S(40) : r.sec === 'note' ? S(64) : S(54); y += r.hh; }); this.listH = y; }
 
     // ---------- YouTube ----------
-    /** Dang moi hoi YouTube duoc (nut o day khung). */
+    /** Dang moi hoi YouTube duoc (nut duoi tieu de). */
     get canAsk() { return this.on && HS.yt.on && typeof YT !== 'undefined' && (!this.yt || this.yt.state === 'error'); }
     get asked() { return this.canAsk && (this.askOn || (!!this.pool && !this.rows.some(r => !fdMute(r)))); }        // Enter se hoi YouTube
     askText() { const l = YT.link(this.query); return this.yt ? 'Try YouTube again' : l ? (l.v ? 'Open this YouTube link' : 'Open this YouTube playlist') : 'Search YouTube'; }
@@ -101,7 +101,7 @@ class FindPop extends Component {
         this.auto = this.askOn = false; this.cur = this.anchor = -1; this.sel.clear(); this.fill(); this.scroll.to(0, true); this.pulse();
         try {
             const got = await YT.find(this.query, this.ytMode); if (t !== this.ytSeq) return; const m = await YT.handles(got); if (t !== this.ytSeq) return;
-            Y.rows = got.filter(g => m.has(g.id)).map(g => { const h = m.get(g.id); return { sec: 'yt', h, id: g.id, i: -1, t: TF.title.EvalWithMetadb(h) || g.title, a: g.artist, al: g.album, len: g.secs ? TF.length.EvalWithMetadb(h) : '', k: 0 }; }); Y.state = 'done';
+            Y.rows = got.filter(g => m.has(g.id)).map(g => { const h = m.get(g.id); return { sec: 'yt', h, id: g.id, i: -1, t: g.title, a: g.artist, al: g.album, len: g.secs ? fmtTime(g.secs) : '', k: 0 }; }); Y.state = 'done';
         } catch (e) { if (t !== this.ytSeq) return; console.log('HS YouTube search: ' + e); Y.state = 'error'; }
         this.fill(); if (Y.rows.length && this.cur < 0) { this.cur = 1; this.repaint(); }        // Enter lan nua la nghe bai dau
     }
@@ -123,10 +123,10 @@ class FindPop extends Component {
         const yb = y0 + this.viewH; gr.PushClip(c.x, y0, c.w, this.viewH); for (let i = this.first(off); i < this.rows.length; i++) { const r = this.rows[i], y = y0 + r.y - off; if (y >= yb) break; this.paintRow(gr, r, i, y); } gr.PopClip();
         this.scroll.paint(gr);
     }
-    /** Nut hoi YouTube: luon o day khung, ket qua dai may cung thay. */
+    /** Nut hoi YouTube: ngay duoi tieu de, khong cuon theo ket qua. */
     paintAsk(gr, dim) {
-        const c = this.card, b = this.askBox = { x: c.x + S(12), y: c.y + c.h - S(60), w: c.w - S(24), h: S(48) }, on = this.asked, hot = !!this.hot && this.hot.z === 'ask', m = 1.6, mx = b.x + S(16), tx = c.x + S(72);
-        roundRect(gr, b.x, b.y, b.w, b.h, S(10), RGBA(255, 255, 255, on ? 33 : hot ? 28 : 15)); HS.yt.mark(gr, on || hot ? ctAccentOn(this.bg) : dim, mx, b.y, b.h, m);
+        const c = this.card, b = this.askBox = { x: c.x + S(12), y: c.y + S(72), w: c.w - S(24), h: S(46) }, on = this.asked, hot = !!this.hot && this.hot.z === 'ask', m = 1.75, mx = c.x + S(20) + Math.round((S(40) - S(HS.yt.MARK) * 1.75) / 2), tx = c.x + S(72);
+        roundRect(gr, b.x, b.y, b.w, b.h, S(10), RGBA(255, 255, 255, on ? 33 : hot ? 28 : 15)); HS.yt.logo(gr, mx, b.y, b.h, m);
         const ew = on ? Math.ceil(gr.CalcTextWidth('Enter', TYPE.small())) + S(4) : 0; text(gr, this.askText(), TYPE.name(), T.text, tx, b.y, b.x + b.w - S(14) - ew - tx, b.h); if (ew) text(gr, 'Enter', TYPE.small(), dim, b.x + b.w - S(14) - ew, b.y, ew, b.h, DT.R);
     }
     /** Hai the Songs / Videos, nam ben phai dong tieu de YouTube. */
@@ -140,7 +140,7 @@ class FindPop extends Component {
         if (r.tabs) this.tabs(y).forEach(b => { const me = b.m === this.ytMode, h = !!this.hot && this.hot.z === b.m; if (me) roundRect(gr, b.x, b.y, b.w, b.h, S(13), RGBA(255, 255, 255, 30)); text(gr, b.t, TYPE.smallBold(), me || h ? T.text : dim, b.x, b.y, b.w, b.h, DT.C); });
         if (r.sec === 'wait') { const v = RGBA(255, 255, 255, Math.round(15 + 9 * Math.sin(HS.clock() / 260 - r.n * 0.7))), d = S(40), tx = c.x + p + d + S(12), rw = c.w - 2 * p - d - S(12); roundRect(gr, c.x + p, y + S(7), d, d, S(5), v); roundRect(gr, tx, y + S(12), Math.round(rw * [0.62, 0.48, 0.7, 0.4][r.n]), S(11), S(5), v); roundRect(gr, tx, y + S(32), Math.round(rw * [0.36, 0.42, 0.3, 0.5][r.n]), S(9), S(4), v); return; }
         if (r.sec === 'note') { text(gr, r.t, TYPE.name(), T.text, c.x + p, y + S(6), c.w - 2 * p, S(22)); text(gr, r.s, g, dim, c.x + p, y + S(28), c.w - 2 * p, S(18)); return; }
-        if (r.sec === 'head') { const n = r.n ? Math.ceil(gr.CalcTextWidth(r.n, g)) + S(8) : 0; text(gr, r.t, TYPE.smallBold(), dim, c.x + p, y + S(12), c.w - 2 * p - n, S(24)); if (n) text(gr, r.n, g, dim, c.x + c.w - p - n, y + S(12), n, S(24), DT.R); return; }
+        if (r.sec === 'head') { const n = r.n ? Math.ceil(gr.CalcTextWidth(r.n, g)) + S(8) : 0; const lx = r.logo ? S(28) : 0; if (lx) HS.yt.logo(gr, c.x + p, y + S(12), S(24), 1.3); text(gr, r.t, TYPE.smallBold(), lx ? T.text : dim, c.x + p + lx, y + S(12), c.w - 2 * p - n - lx, S(24)); if (n) text(gr, r.n, g, dim, c.x + c.w - p - n, y + S(12), n, S(24), DT.R); return; }
         const z = this.hot && this.hot.i === i ? this.hot.z : '', d = S(40), cy = y + ((r.hh - d) >> 1), tx = c.x + p + d + S(12), H = fb.IsPlaying && HS.now.handle && r.sec !== 'al' && r.h.Compare(HS.now.handle);
         if (on || z) roundRect(gr, c.x + S(12), y + 1, c.w - S(26), r.hh - 2, S(8), RGBA(255, 255, 255, on ? 33 : 15));
         if (r.key === undefined) { r.key = HS.artKey(r.h); if (r.len === null) r.len = TF.length.EvalWithMetadb(r.h); }
@@ -214,7 +214,7 @@ class FindPop extends Component {
     // ---------- Ban phim: mui ten tu o tim chay vao day ----------
     keyDown(vk) {
         if (!this.on) return; if (vk === 0x1B) { this.close(); return; } if (vk === 0x0D) { if (this.asked) this.ask(); else if (this.cur >= 0) this.play(this.cur); return; }
-        const d = vk === 0x28 ? 1 : vk === 0x26 ? -1 : 0; if (!d) return; let i = this.askOn ? (d < 0 ? this.rows.length - 1 : this.rows.length) : this.cur + d; while (this.rows[i] && fdMute(this.rows[i])) i += d; const r = this.rows[i]; if (!r) { if (d > 0 && this.canAsk) { this.askOn = true; this.auto = false; this.cur = -1; this.sel.clear(); this.repaint(); } return; } this.pick(i, 0); this.show();
+        const d = vk === 0x28 ? 1 : vk === 0x26 ? -1 : 0; if (!d) return; if (this.askOn && d < 0) return; let i = this.askOn ? 0 : this.cur + d; while (this.rows[i] && fdMute(this.rows[i])) i += d; const r = this.rows[i]; if (!r) { if (d < 0 && this.canAsk) { this.askOn = true; this.auto = false; this.cur = -1; this.sel.clear(); this.scroll.to(0); this.repaint(); } return; } this.pick(i, 0); this.show();
         const v = this.scroll.target, view = this.scroll.view; if (r.y < v) this.scroll.to(i < 2 ? 0 : r.y); else if (r.y + r.hh > v + view - S(6)) this.scroll.to(r.y + r.hh - view + S(12));
     }
     event(name, a) {

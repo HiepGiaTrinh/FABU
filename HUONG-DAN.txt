@@ -64,7 +64,8 @@ YOUTUBE (không bắt buộc)
 Dùng: gõ vào ô tìm kiếm rồi bấm "Search YouTube", hoặc dán link YouTube.
 Bài đầu mở mất khoảng 10 giây, bài kế tiếp được mở sẵn.
 Không phát được: thử lại sau một phút, rồi cập nhật yt-dlp (chuột phải vào
-yt-dlp ở thẻ Maintenance > Check for Updates).
+yt-dlp ở thẻ Maintenance > Check for Updates). Báo "limiting this connection"
+là YouTube chặn tạm vì mở nhiều quá: đợi vài giờ.
 Tắt phần này: nút ba gạch > YouTube in search.
 
 
