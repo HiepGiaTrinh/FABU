@@ -61,7 +61,7 @@ class PopupMenu extends Component {
         const end = this.tops[e - 1] + MN.ROW + MN.PAD - this.box.h; this.off = Math.min(this.max, Math.max(this.off, Math.min(end, this.tops[i] - MN.PAD))); this.repaint();
     }
     event(name) {
-        if (!this.open) return; if (name === 'fps' || name === 'output' || name === 'sleep') this.fresh(true);
+        if (name === 'playlist_items' && HS.editSeen) HS.editSeen(); if (!this.open) return; if (name === 'fps' || name === 'output' || name === 'sleep') this.fresh(true);
         else if (name === 'frame') { this.shoot(); this.pane(); } else if (name === 'now') { this.glassAt = ''; this.pane(); }      // doi khung thi chup lai; doi bai thi chi pha lai mau
     }
     pop() { if (this.stack.length > 1) { HS.menuShut = HS.clock(); this.stack.pop(); this.off = 0; this.hot = -1; this.place(); window.Repaint(); } }
@@ -161,7 +161,7 @@ class PopupMenu extends Component {
             if (r.back) { icon(gr, MN.BACK, 11, faint, x - S(4), y, S(20), h); x += S(26); }
             else if (this.tick) { if (r.ic) icon(gr, r.ic, 15, r.wide ? T.accent : faint, x - S(4), y, S(20), h); else if (r.on) icon(gr, MN.CHECK, 14, T.accent, x - S(4), y, S(20), h); x += r.ic ? S(28) : S(26); }
             if (r.sw !== undefined) {
-                const w = S(34), k = S(18), d = S(12), sx = right - w + S(4), sy = y + ((h - k) >> 1); roundRect(gr, sx, sy, w, k, k >> 1, r.sw ? T.accent : white(46)); circle(gr, r.sw ? sx + w - d - S(3) : sx + S(3), sy + S(3), d, r.sw ? T.onAccent : T.text); right = sx - S(10);
+                const w = S(34), k = S(18), d = S(12), sx = right - w + S(4), sy = y + ((h - k) >> 1); HS.drawSwitch(gr, sx, sy, w, k, d, r.sw); right = sx - S(10);
             }
             if (r.step) {
                 const w = this.stepW(r), n = MN.BTN, e = right + S(6), a = e - w, cy = y + ((h - n) >> 1), hot = i === this.hot ? this.part : 0;
@@ -301,7 +301,7 @@ HS.mainItems = function () {
     });
     const rows = kids => Object.keys(kids).map(n => {
         const k = kids[n]; if (k.kids) return { t: n, sub: rows(k.kids) };
-        const r = { t: n, off: k.cmd.Disabled, f: () => fb.RunMainMenuCommand(k.cmd.FullPath) }; if (k.cmd.Checked) r.on = true; return r;
+        const r = { t: n, off: k.cmd.Disabled, f: () => { const p = k.cmd.FullPath, go = () => fb.RunMainMenuCommand(p); if (/^Edit\//.test(p) && HS.editCmd) HS.editCmd(p, go); else go(); } }; if (k.cmd.Checked) r.on = true; return r;
     });
     const dr = window.GetProperty('HS.Tu do DR', true), ac = window.GetProperty('HS.Tu tim bia', true), l = ZOOM.steps, at = l.find(z => z[0] === HS.zoom), out = HS.out.items();
     // Thu tu: thu nhin thay ngay, roi am thanh va dieu khien, roi viec chay ngam, sau cung la foobar2000 goc

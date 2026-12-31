@@ -501,7 +501,7 @@ class Sidebar extends Component {
         if (l.h <= 0 || !this.loaded) return;
         if (!n) {
             text(gr, t.filter ? 'No matching folders or tracks' : 'Your library is empty. Add a folder in Preferences, Media Library.',
-                TYPE.small(), T.sub, l.x + S(8), l.y + S(4), l.w - S(16), S(60), DT.WRAP);
+                TYPE.small(), sideDim(true), l.x + S(8), l.y + S(4), l.w - S(16), S(60), DT.WRAP);
             return;
         }
         const off = this.scroll.offset, first = Math.max(0, Math.floor(off / row)), last = Math.min(n - 1, Math.floor((off + l.h) / row));
@@ -518,13 +518,13 @@ class Sidebar extends Component {
             let end = right;
             if (f.dir) {
                 if (!f.label) { f.label = fmtCount(f.count); f.labelW = this._measure(f.label, small); }
-                text(gr, f.label, small, on || hot ? T.sub : T.faint, right - f.labelW - S(4), y, f.labelW + S(4), row, DT.R);
+                text(gr, f.label, small, sideDim(on || hot), right - f.labelW - S(4), y, f.labelW + S(4), row, DT.R);
                 end -= f.labelW + S(12);
                 icon(gr, t.isOpen(f) ? ICON.chevronDown : SB.CHEVRON_RIGHT, 10, chev ? T.text : T.sub, x, y, S(20), row);
             } else icon(gr, ICON.music, 12, playing ? T.accent : on || hot ? T.sub : T.faint, x, y, S(20), row);
-            this._paintName(gr, f, font, playing ? T.accent : on || hot ? T.text : ink, on || hot ? T.sub : T.faint, x + S(24), y, end - x - S(24), row);
+            this._paintName(gr, f, font, playing && !on ? ctAccentOn(sideBg(hot ? 0.09 : 0)) : on || hot ? T.text : ink, sideDim(on || hot), x + S(24), y, end - x - S(24), row);
         }
-        if (t.more) text(gr, 'More results, keep typing', TYPE.small(), T.sub, l.x + S(8), l.y + n * row - off, l.w - S(16), row);
+        if (t.more) text(gr, 'More results, keep typing', TYPE.small(), sideDim(true), l.x + S(8), l.y + n * row - off, l.w - S(16), row);
         this._fade(gr, l.y, true, off); this._fade(gr, l.y + l.h, false, this.scroll.max - off);
     }
     /** Ten thu muc: nam o dau va cuoi ten lui ve mau dim de ten nghe si, album noi len. Chi doi cach ve, ten that giu nguyen. */

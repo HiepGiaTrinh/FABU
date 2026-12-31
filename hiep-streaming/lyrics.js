@@ -44,8 +44,8 @@ HS.parseLyrics = function (raw) {
  */
 HS.lyTime = {
     FILE: (fb.ProfilePath || '') + 'hiep-streaming\\lyrics-timing.json', map: null, timer: 0, STEP: 0.2,
-    load() { this.map = {}; try { if (utils.FileExists(this.FILE)) this.map = JSON.parse(utils.ReadTextFile(this.FILE, 65001).replace(/^\uFEFF/, '')) || {}; } catch (e) { console.log('HS lyrics timing: ' + e); } },
-    flush() { if (!this.timer) return; clearTimeout(this.timer); this.timer = 0; try { utils.WriteTextFile(this.FILE, JSON.stringify(this.map), false); } catch (e) { console.log('HS lyrics timing: ' + e); } },
+    load() { this.map = HS.store.load(this.FILE); },
+    flush() { if (!this.timer) return; clearTimeout(this.timer); this.timer = 0; HS.store.save(this.FILE, this.map); },
     /** Lay lai nhip da luu cua bai key. */
     recall(key) { const e = this.map[key] || [0, 1]; this.apply(e[0], e[1], true); },
     apply(off, rate, tell) { const L = HS.lyrics; if (off === L.off && rate === L.rate) return; L.off = off; L.rate = rate; HS.host.emit('lyrtime'); if (tell) window.NotifyOthers('hs_lyrtime', JSON.stringify({ off, rate })); },
@@ -482,7 +482,7 @@ class LyricsBar extends Component {
 
 /** Khung lon phu len danh sach bai. Bam mot cau de nghe tu cau do; Esc hoac nut X de dong. */
 class LyricsView extends LyricsBase {
-    constructor() { super(); this.box = null; this.on = false; this.k = 1; }
+    constructor() { super(); this.box = null; this.on = false; }
     setArea(x, y, w, h) { this.box = { x, y, w, h }; if (this.on) this.setBounds(x, y, w, h); }
     style() {
         const px = this.w >= S(860) ? 32 : this.w >= S(600) ? 27 : 22;
@@ -490,12 +490,12 @@ class LyricsView extends LyricsBase {
     }
     open() {
         if (this.on) { this.close(); return; } if (!this.box) return; if (HS.hist) HS.hist.touch();
-        this.on = true; window.NotifyOthers('hs_lyrbig', true); const b = this.box; if (!HS.lyrics.raw) window.NotifyOthers('hs_lyrask', '');
+        HS.cross(); this.on = true; window.NotifyOthers('hs_lyrbig', true); const b = this.box; if (!HS.lyrics.raw) window.NotifyOthers('hs_lyrask', '');
         this.cur = this.prev = -1; this.free = 0; this.moved = false; this.setBounds(b.x, b.y, b.w, b.h); this.follow(true); setFocusTo(this);
-        this.k = 0; HS.animate('lyrview', dt => { this.k = Math.min(1, this.k + dt / 0.18); this.repaint(); return this.k < 1; }); window.Repaint();
+        window.Repaint();
     }
     close() {
-        if (!this.on) return; if (HS.hist) HS.hist.touch(); this.stopEdit(false); this.on = false; window.NotifyOthers('hs_lyrbig', false); this.release(); HS.tip(''); HS.stopAnim('lyrview'); clearTimeout(this.next); this.next = 0; clearTimeout(this.back); this.setBounds(0, 0, 0, 0);
+        if (!this.on) return; if (HS.hist) HS.hist.touch(); this.stopEdit(false); HS.cross(); this.on = false; window.NotifyOthers('hs_lyrbig', false); this.release(); HS.tip(''); clearTimeout(this.next); this.next = 0; clearTimeout(this.back); this.setBounds(0, 0, 0, 0);
         window.SetCursor(32512); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); window.Repaint();
     }
     layout() {
@@ -508,9 +508,8 @@ class LyricsView extends LyricsBase {
     /** Mau nen tai do cao y: noi lien voi mep duoi cua visualizer, dam nhat o giua. */
     ground(y) { if (HS.bg.on) return T.base; const v = Math.max(0, Math.min(1, (y - this.y) / Math.max(1, this.h))); return mix(T.base, T.wash, v < 0.4 ? 0.6 + 0.35 * v / 0.4 : 0.95 - 0.6 * (v - 0.4) / 0.6); }
     paint(gr) {
-        const a = Math.round(255 * this.k), y1 = this.y + Math.round(this.h * 0.4), c = y => withAlpha(this.ground(y), a);
-        if (!HS.bg.put(gr, this.x, this.y, this.w, this.h, a)) { gr.FillGradRect(this.x, this.y - 1, this.w, y1 - this.y + 2, 90, c(this.y), c(y1), 1); gr.FillGradRect(this.x, y1, this.w, this.y + this.h - y1 + 1, 90, c(y1), c(this.y + this.h), 1); }
-        if (this.k < 0.5) return;
+        const y1 = this.y + Math.round(this.h * 0.4), c = y => this.ground(y);
+        if (!HS.bg.put(gr, this.x, this.y, this.w, this.h)) { gr.FillGradRect(this.x, this.y - 1, this.w, y1 - this.y + 2, 90, c(this.y), c(y1), 1); gr.FillGradRect(this.x, y1, this.w, this.y + this.h - y1 + 1, 90, c(y1), c(this.y + this.h), 1); }
         this.paintLines(gr);
         const h = this.head, n = HS.now, b = this.btn, hw = this.rows.length ? h.w : Math.max(1, b.x - h.x - S(16));      // khong co loi thi khong co cum nut, ten bai duoc dai hon
         text(gr, n.title || 'Nothing playing', TYPE.title(), T.text, h.x, h.y, hw, S(30)); text(gr, n.artist, TYPE.artist(), T.sub, h.x, h.y + S(32), hw, S(22));

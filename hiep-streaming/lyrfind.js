@@ -13,13 +13,13 @@ class LyricsFinder extends Component {
     rescale(f) { super.rescale(f); this.pv.scale(f); this.pvKey = ''; }
     setArea(x, y, w, h) { this.area = { x, y, w, h }; if (this.h1) this.setBounds(x, y, w, h); }
     open(h) {
-        if (!h) return; if (HS.hist) HS.hist.touch(); const a = this.area; if (!(this.w > 0)) this.shot = HS.frost.take();
+        if (!h) return; if (HS.hist) HS.hist.touch(); const a = this.area; if (!(this.w > 0)) { this.shot = HS.frost.take(); HS.cross(); }
         this.h1 = h; this.key = h.RawPath + '|' + h.SubSong; this.title = TF.title.EvalWithMetadb(h).replace(/^\s*\[[^\]]*\]\s*/, ''); this.artist = TF.artist.EvalWithMetadb(h); this.len = h.Length || 0;
         this.own = this.q = HS.lyOwn.plain(this.title); this.caret = this.anchor = this.q.length; this.first = 0; this.list = []; this.sel = -1; this.pvKey = '';
         this.setBounds(a.x, a.y, a.w, a.h); setFocusTo(this); this.search();
     }
     close() {
-        if (HS.hist) HS.hist.touch(); this.ticket++; clearTimeout(this.waitT); this.blur(); this.h1 = null; this.list = []; this.lines = []; this.sel = -1; this.shot = this.glass = null; this.glassAt = this.hotId = ''; HS.stopAnim(this.scroll); HS.stopAnim(this.pv);
+        if (HS.hist) HS.hist.touch(); HS.cross(); this.ticket++; clearTimeout(this.waitT); this.blur(); this.h1 = null; this.list = []; this.lines = []; this.sel = -1; this.shot = this.glass = null; this.glassAt = this.hotId = ''; HS.stopAnim(this.scroll); HS.stopAnim(this.pv);
         this.setBounds(0, 0, 0, 0); window.SetCursor(32512); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); window.Repaint();
     }
 

@@ -74,14 +74,15 @@ Không cần tài khoản Google, không có quảng cáo, không tải nhạc v
 ## Tính năng
 
 - **Màu theo bìa album** cho cả cửa sổ, khung kính bật tắt được.
-- **Hình nền**: bìa album đang phát làm mờ, tự đổi theo bài, hoặc ảnh của bạn (mờ hay nét). Chỉnh độ sáng 5 mức, ảnh tự tối vừa đủ để chữ luôn dễ đọc. Bỏ ảnh bằng *Delete my picture*, file gốc của bạn vẫn còn.
+- **Hình nền**: bìa album đang phát làm mờ, tự đổi theo bài, hoặc ảnh của bạn (mờ hay nét). Ảnh hoa văn nhỏ tự lặp lại ở cỡ gốc cho nét, tắt bật bằng *Repeat small picture*. Chỉnh độ sáng 5 mức, ảnh tự tối vừa đủ để chữ luôn dễ đọc. Bỏ ảnh bằng *Delete my picture*, file gốc của bạn vẫn còn.
 - **Lời nhạc** chạy theo bài, có bản lớn giữa màn hình, chỉnh nhanh chậm và cỡ chữ cho từng bài. Không có lời thì tự tìm thêm ở LRCLIB và lyrics.ovh. Vẫn không ra thì có cửa sổ **Find lyrics**: sửa tên bài, xem trước từng bản rồi chọn, mở LyricFind hoặc Google trong trình duyệt, dán lời vừa chép.
 - **Hàng đợi**: kéo thả để xếp, kéo sang trái để bỏ, *Play next from here*, giữ đúng thứ tự khi phát ngẫu nhiên.
-- **Artists, Albums** dạng lưới, logo Hi-Res cho album từ 24 bit.
+- **Artists, Albums** dạng lưới, logo Hi-Res cho album từ 24 bit. Albums xếp theo ngày thêm, tên, nghệ sĩ, năm hoặc ngẫu nhiên.
+- **Playlist**: thêm hoặc chuyển bài sang playlist khác, sắp xếp, bỏ bài trùng, bỏ bài đã mất file (chỉ gỡ khỏi playlist, không đụng tới file nhạc). Ctrl+Z hoàn tác được.
 - **Stats**: bài, nghệ sĩ, album nghe nhiều. Tính từ lúc cài, chỉ lưu trên máy.
 - **Tìm bìa** thiếu hoặc sai, có thể ghi vào file nhạc làm Front cover (luôn hỏi trước, bỏ qua WAV).
 - **Visualizer** 20 Hz đến 20 kHz có thang dB, tự giảm khung hình khi GPU bận.
-- **Tìm kiếm** cả playlist lẫn thư viện, kéo kết quả vào đúng chỗ. Ctrl+Z để hoàn tác. **Ctrl+F** ở bất kỳ khung nào: tìm trong playlist đang mở trước, không có thì ra kết quả cả thư viện; Enter phát, Esc đóng.
+- **Tìm kiếm** cả playlist lẫn thư viện, kéo kết quả vào đúng chỗ. Chữ Hán, Nhật, Hàn tìm được cả khi gõ phần giữa tên. Ctrl+Z để hoàn tác. **Ctrl+F** ở bất kỳ khung nào: tìm trong playlist đang mở trước, không có thì ra kết quả cả thư viện; Enter phát, Esc đóng.
 - **YouTube** trong ô tìm kiếm (cần plugin riêng): Songs hoặc Videos, dán link playlist, có bìa và lời nhạc như bài trong máy.
 
 ## Dùng nhanh
@@ -89,7 +90,11 @@ Không cần tài khoản Google, không có quảng cáo, không tải nhạc v
 - Nút ba gạch góc trên trái: cỡ chữ, font, hình nền, khung kính, toàn màn hình, đầu ra âm thanh, hẹn giờ tắt nhạc, phím tắt. Menu gốc của foobar2000 nằm ở mục *foobar2000 menu*.
 - Đổi font: nút ba gạch > *Font*. Chỉ hiện những font đã cài trong Windows và đủ dấu tiếng Việt.
 - Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
-- Chuột phải vào bài hát: thêm vào hàng đợi, tìm bìa khác, xem thông tin.
+- Chuột phải vào bài hát: thêm vào hàng đợi, *Add to playlist*, *Move to playlist*, tìm bìa khác, xem thông tin.
+- Chuột phải vào playlist ở thanh bên: *Sort by* và *Clean up*.
+- Ctrl+C, Ctrl+X, Ctrl+V: chép, cắt, dán bài giữa các playlist.
+- Rê chuột lên thanh tua để xem thời gian ở chỗ đó.
+- Hiệu ứng chuyển động theo cài đặt *Animation effects* của Windows, tắt ở đó thì giao diện cũng tắt.
 - Phím tắt mặc định: phím cách phát / tạm dừng, Ctrl+Phải / Ctrl+Trái chuyển bài, Shift+Phải / Shift+Trái tua 10 giây, Ctrl+Lên / Ctrl+Xuống chỉnh âm lượng, Ctrl+M tắt tiếng, Ctrl + / Ctrl - tăng giảm cỡ chữ (Ctrl+0 về mặc định), F11 toàn màn hình. Đổi hình nền: Ctrl+1 bìa album, Ctrl+2 ảnh của bạn, Ctrl+3 tắt, Ctrl+B xoay vòng.
 - Đổi phím theo ý mình: nút ba gạch > *Keyboard shortcuts*, bấm vào một dòng rồi bấm phím mới. Phím mũi tên dùng được mà không cần giữ Ctrl. Dòng *Skip length* chỉnh số giây tua mỗi lần (1 đến 600): bấm − / +, hoặc bấm vào dòng đó để gõ số.
 - Hẹn giờ tắt nhạc: nút ba gạch > *Sleep timer*, chọn 15 đến 90 phút hoặc hết bài đang phát. Khi đang hẹn, thanh phát có hình trăng: rê chuột để xem còn bao lâu, bấm để đổi.

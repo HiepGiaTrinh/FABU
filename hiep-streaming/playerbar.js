@@ -18,6 +18,7 @@ class PlayerBar extends Component {
         this.hot = '';              // ten vung dang re chuot
         this.pressed = '';          // nut dang giu
         this.drag = null;           // { id: 'seek' | 'vol', p }
+        this.peek = 0;              // cho dang tro tren thanh tua (0..1), chi dung khi hot la 'seek'
         this.hold = null;           // vi tri vua tua, giu den khi foobar bao thoi gian moi
         this.cover = null; this.coverImg = null; this.coverSize = 0;
         this.longTime = false;
@@ -87,7 +88,7 @@ class PlayerBar extends Component {
 
         // Phai: thong tin | loa | thanh am luong
         const right = X + W - pad, from = cx + cw + pad, iconW = S(32), rowY = Y + Math.floor((H - iconW) / 2);
-        const sw = Math.min(S(110), right - from - iconW - S(8));
+        const sw = Math.min(S(right - from < S(300) ? 80 : 110), right - from - iconW - S(8));
         if (sw >= S(48)) {
             b.vol = { x: right - sw, y: rowY, w: sw, h: iconW };
             b.volIcon = { x: b.vol.x - S(8) - iconW, y: rowY, w: iconW, h: iconW };
@@ -110,8 +111,11 @@ class PlayerBar extends Component {
     buildCover() {
         const img = HS.now.img, size = this.coverBox ? this.coverBox.w : 0;
         if (img === this.coverImg && size === this.coverSize) return;
+        const was = this.fade && this.fade.k < 0.5 ? this.fade.im : this.cover, soft = size > 0 && size === this.coverSize && img !== this.coverImg && HS.seen(); this.fade = null;
         this.coverImg = img; this.coverSize = size; this.cover = null;
         if (img && size > 0) try { this.cover = HS.coverBitmap(img, size, S(6)); } catch (e) { console.log('HS playerbar: ' + e); }
+        if (!soft || was === this.cover) return; const F = this.fade = { im: was, k: 0 };        // doi bai: tan sang bia moi cung nhip voi bia lon; im null: truoc do khong co bia
+        HS.tween('barcover', HS.PACE.track, e => { if (this.fade !== F) return false; F.k = e; if (e === 1) this.fade = null; const c = this.coverBox; if (c) window.RepaintRect(c.x, c.y, c.w, c.h); });
     }
 
     // ---------- Ve ----------
@@ -121,9 +125,9 @@ class PlayerBar extends Component {
         if (!HS.bg.on) gr.FillGradRect(this.x, this.y, this.w, this.h, 0, HS.tone(0.35), HS.tone(0.22), 1);
 
         if (this.coverBox) {
-            const c = this.coverBox;
-            if (this.cover) gr.DrawImage(this.cover, c.x, c.y, c.w, c.h, 0, 0, this.cover.Width, this.cover.Height);
-            else HS.drawNoCover(gr, c.x, c.y, c.w, S(6));
+            const c = this.coverBox, F = this.fade, put = (im, a) => gr.DrawImage(im, c.x, c.y, c.w, c.h, 0, 0, im.Width, im.Height, 0, a);
+            if (!this.cover || (F && !F.im)) HS.drawNoCover(gr, c.x, c.y, c.w, S(6));
+            if (F && F.im) put(F.im, this.cover ? 255 : Math.round(255 * (1 - F.k))); if (this.cover) put(this.cover, F ? Math.round(255 * F.k) : 255);
         }
         if (this.textBox) {
             const t = this.textBox, h1 = S(22), h2 = S(20), y = t.y + Math.floor((t.h - h1 - h2) / 2), c = this.hot === 'left' ? T.text : T.sub;
@@ -144,7 +148,7 @@ class PlayerBar extends Component {
         circle(gr, p.x - grow, p.y - grow, p.w + grow * 2 - 1, this.hot === 'play' ? WHITE : T.text);
         icon(gr, playing && !fb.IsPaused ? ICON.pause : ICON.play, 18, T.rail, p.x, p.y, p.w, p.h);
 
-        if (b.fav) { const on = HS.fav.has(now.handle); HS.heart(gr, on, 18, this.hot === 'fav' ? HS.RED : T.sub, b.fav.x, b.fav.y, b.fav.w, b.fav.h); }
+        if (b.fav) { const on = HS.fav.has(now.handle); HS.heart(gr, on, 18, this.hot === 'fav' ? HS.RED : T.sub, b.fav.x, b.fav.y, b.fav.w, b.fav.h, on && HS.fav.grow(now.handle)); }
         this.paintSeek(gr);
 
         const q = this.qualBox, ql = now.handle && now.quality;
@@ -172,7 +176,7 @@ class PlayerBar extends Component {
         if (this.drag) {
             const d = this.drag;
             this.drawBubble(gr, b[d.id], d.p, d.id === 'seek' ? fmtTime(this.elapsed()) : Math.round(d.p * 100) + '%');
-        }
+        } else if (this.hot === 'seek' && this.seekable) this.drawBubble(gr, b.seek, this.peek, fmtTime(this.peek * this.length));
     }
     /** Dong chu nay dai hon cho. */
     over(full) { const t = this.textBox; return !!t && full > t.w; }
@@ -288,8 +292,9 @@ class PlayerBar extends Component {
             }
         }
         if (this.pressed && !(mask & 1)) this.pressed = '';
-        const id = this.at(x, y);
+        const id = this.at(x, y), p = this.posIn('seek', x), was = this.peek; if (id === 'seek') this.peek = p;
         this.setHot(this.pressed && id !== this.pressed ? '' : id);
+        if (this.hot === 'seek' && Math.round(was * this.box.seek.w) !== Math.round(p * this.box.seek.w)) this.repaintPeek();
     }
     /** Tha nhac len nut hang doi (hoac quanh no): them vao cuoi hang doi. */
     dragOver(a, x, y, dropped) {
@@ -309,7 +314,7 @@ class PlayerBar extends Component {
     }
     dbl(x, y, mask) { this.down(x, y, mask); }      // bam nhanh hai lan = hai lan bam
     up(x, y) {
-        const d = this.drag, id = this.pressed;
+        const d = this.drag, id = this.pressed; if (this.box.seek) this.peek = this.posIn('seek', x);
         this.drag = null; this.pressed = '';
         if (d) {
             if (d.id === 'seek') this.seekTo(this.posIn('seek', x) * this.length);
@@ -331,7 +336,7 @@ class PlayerBar extends Component {
             case 'sleep': { const o = this.box.sleep; HS.popup(o.x, o.y, HS.sleep.items()); break; }
             case 'volIcon': this.toggleMute(); break;
             case 'left': HS.locate(); break;
-            case 'fav': HS.fav.flip(HS.now.handle); break;
+            case 'fav': HS.fav.flip(HS.now.handle, () => { const f = this.box.fav; if (f) window.RepaintRect(f.x, f.y, f.w, f.h); }); break;
         }
     }
     /** Phim tat bam o bat ky khung nao. */
@@ -382,10 +387,12 @@ class PlayerBar extends Component {
     }
     tick() {
         if (!fb.IsPlaying || fb.IsPaused) { this.syncTimer(); return; }
-        if (!window.IsVisible || this.drag) return;
+        if (!HS.seen() || this.drag) return;
         if (Math.round(this.seekPos() * this.box.seek.w) !== this.lastPx || Math.floor(this.elapsed()) !== this.lastSec) this.repaintSeek();
     }
     repaintSeek() { const r = this.seekRow; if (r) window.RepaintRect(r.x, r.y, r.w, r.h); }
+    /** Nhan thoi gian nam tren thanh tua, ngoai seekRow. */
+    repaintPeek() { const b = this.box.seek, r = this.seekRow, y = Math.max(this.y, b.y - S(24)); window.RepaintRect(b.x - S(36), y, b.w + S(72), r.y + r.h - y); }
     countQueue() { this.queued = Math.max(0, plman.GetPlaybackQueueContents().length - (HS.autoQ ? 1 : 0)); }
     event(name, a) {
         switch (name) {

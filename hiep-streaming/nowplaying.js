@@ -3,7 +3,6 @@
 
 const ART_IDS = [1, 2, 4];      // sau bia truoc (0): bia sau, dia, nghe si
 const NP_SIDES = { 0: 'Front cover', 1: 'Back cover', 2: 'Disc', 4: 'Artist picture' };
-const FADE_MS = 250;
 const NP = { sizes: [22, 20, 18], edge: 16 };      // cac nac co chu cua ten bai; le trong the
 
 class NowPlaying extends Component {
@@ -152,16 +151,13 @@ class NowPlaying extends Component {
         this.blank = im; this.blankKey = key; return im;
     }
     current() { const s = this.slides[this.idx]; return s ? s.bmp : (this.builtSize > 0 ? this.placeholder() : null); }
-    startFade(from) {
+    /** Hinh dang thay ro nhat, de lan doi sau di tiep tu do khi lan truoc con dang tan. */
+    seen() { return this.fadeFrom && this.fadeK < 0.5 ? this.fadeFrom : this.current(); }
+    startFade(from, sec) {
         this.stopFade();
-        if (!from || !window.IsVisible) return;
+        if (!from || !HS.seen()) return;
         this.fadeFrom = from; this.fadeK = 0;
-        HS.animate('fade', dt => {
-            this.fadeK += dt * 1000 / FADE_MS;
-            if (this.fadeK >= 1) this.fadeFrom = null;
-            this.repaintCover();
-            return !!this.fadeFrom;
-        });
+        HS.tween('fade', sec || HS.PACE.track, e => { this.fadeK = e; if (e === 1) this.fadeFrom = null; this.repaintCover(); });
         this.repaintCover();
     }
     stopFade() { HS.stopAnim('fade'); this.fadeFrom = null; }
@@ -177,7 +173,7 @@ class NowPlaying extends Component {
         if (c.w > 0) HS.shadow(gr, c.x, c.y, c.w, c.h, S(12));
         if (this.fadeFrom) {
             put(this.fadeFrom, 255);
-            put(this.current(), Math.round(255 * Math.min(1, this.fadeK)));
+            put(this.current(), Math.round(255 * this.fadeK));
         } else put(this.current(), 255);
         if (c.w > 0 && HS.now.quality && HS.now.quality.hires) HS.hiResOn(gr, c.x, c.y, c.w);
 
@@ -204,7 +200,8 @@ class NowPlaying extends Component {
     }
     hotDot(i) { if (i === this.overDot) return; this.overDot = i; HS.tip(i < 0 ? '' : NP_SIDES[this.slides[i === this.idx ? (i + 1) % this.slides.length : i].id] || ''); this.repaintCover(); }
     /** Sang mat i cua bia; bam dung cham dang sang thi sang mat ke tiep. */
-    turn(i) { const from = this.current(); this.idx = i === this.idx ? (i + 1) % this.slides.length : i; if (from) this.startFade(from); this.overDot = -1; this.repaintCover(); }
+    turn(i) { this.side(i === this.idx ? (i + 1) % this.slides.length : i); this.overDot = -1; }
+    side(i) { const from = this.seen(); this.idx = i; this.startFade(from, HS.PACE.quick); this.repaintCover(); }
 
     // ---------- Chuot ----------
     move(x, y, mask) {
@@ -236,9 +233,7 @@ class NowPlaying extends Component {
     wheel(step, x, y) {
         const n = this.slides.length;
         if (n < 2 || !step || !inBox(this.cover, x, y)) return;
-        this.stopFade();
-        this.idx = (this.idx + (step > 0 ? n - 1 : 1)) % n;
-        this.repaintCover();
+        this.side((this.idx + (step > 0 ? n - 1 : 1)) % n);
     }
     rightUp(x, y) {
         const h = fb.IsPlaying ? fb.GetNowPlaying() : null; if (!h) return;
@@ -250,7 +245,7 @@ class NowPlaying extends Component {
         if (name === 'track') { this.layoutText(); this.repaint(); }
         else if (name === 'now') {
             const h = HS.now.handle, same = h && this.shown ? h.Compare(this.shown) : h === this.shown;
-            const from = !same && this.builtSize ? this.current() : null;
+            const from = !same && this.builtSize ? this.seen() : null;
             this.shown = h;
             this.build(false);
             if (from) this.startFade(from); else this.stopFade();

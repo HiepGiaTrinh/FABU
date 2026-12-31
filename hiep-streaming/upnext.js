@@ -28,7 +28,7 @@ class UpNext extends Component {
     queue() { return HS.plan.own().map(({ e: q, at }) => this.inList(q) ? { h: q.Handle, pl: q.PlaylistIndex, i: q.PlaylistItemIndex, at } : { h: q.Handle, pl: -1, i: -1, at }); }
     /** Lap lai danh sach. Chi giu vi tri, ten va bia chi doc khi hang do hien ra. */
     build() {
-        clearTimeout(this.timer); this.timer = 0; if (!this.live) return; if (this.drag || this.swipe) { this.dirty = true; return; } this.dirty = false; if (this.fav) { this.buildFav(); return; }
+        clearTimeout(this.timer); this.timer = 0; if (!this.live) return; if (this.drag || this.swipe) { this.dirty = true; return; } this.dirty = false; if (this.fav) { this.buildFav(); return; } const was = this.mine && !this.scroll.offset && !this.scroll.moving ? { l: this.list, y: this.top + this.topOf(1) } : null; this.mine = true;
         const P = HS.plan, out = this.queue().map((q, i) => Object.assign(q, { q: i + 1 })), n = out.length, loc = fb.IsPlaying ? plman.GetPlayingItemLocation() : null, order = plman.PlaybackOrder, any = order >= 3;
         let pl = loc && loc.IsValid ? loc.PlaylistIndex : -1, at = pl >= 0 ? loc.PlaylistItemIndex : -1;
         out.forEach(q => { if (q.pl >= 0) { pl = q.pl; at = q.i; } });            // het hang doi thi foobar di tiep tu cho bai cuoi cung trong hang doi
@@ -41,13 +41,13 @@ class UpNext extends Component {
         this.list = out; this.n = n; this.hot = null; this.again = order === 1 || order === 2;
         this.head = n ? 'Queue' : any && out.length ? 'Up next, shuffled' : 'Up next'; this.sect = n && out.length > n ? (any ? 'Then shuffled from ' : 'Then from ') + plman.GetPlaylistName(pl) : '';
         this.note = n || !out.length ? '' : order === 2 ? 'Repeat is on: this track plays again' : 'Drag to reorder, drag left to remove';
-        this.frame(); this.repaint();
+        this.frame(); this.repaint(); if (was && out.length) this.follow(was);
     }
     /** Danh sach yeu thich, moi nhat o tren; q: vi tri trong hang doi neu da them. */
     buildFav() {
         const l = HS.fav.items(), pl = HS.fav.pl, at = new Map(), out = [], q = this.queue(); q.forEach((e, k) => { const s = HS.fav.key(e.h); if (!at.has(s)) at.set(s, k + 1); });
         if (l) for (let i = l.Count - 1; i >= 0; i--) { const h = l[i]; out.push({ h, pl, i, q: at.get(HS.fav.key(h)) || 0 }); }
-        this.list = out; this.n = 0; this.hot = null; this.again = false; this.head = 'Favorites'; this.sect = ''; this.note = out.length ? (q.length ? HS.tracks(q.length) + ' in the queue' : 'Press + to add a track to the queue') : ''; this.frame(); this.repaint();
+        this.list = out; this.mine = false; this.fold = null; this.n = 0; this.hot = null; this.again = false; this.head = 'Favorites'; this.sect = ''; this.note = out.length ? (q.length ? HS.tracks(q.length) + ' in the queue' : 'Press + to add a track to the queue') : ''; this.frame(); this.repaint();
     }
     showFav(on) { if (this.fav === on) return; this.cancel(); this.fav = on; this.scroll.to(0, true); this.build(); }
     addAll() { const l = this.list.filter(r => !r.q); if (!l.length) return; HS.plan.hold(() => l.forEach(r => { if (this.here(r)) plman.AddPlaylistItemToPlaybackQueue(r.pl, r.i); else plman.AddItemToPlaybackQueue(r.h); })); HS.say('Added ' + HS.tracks(l.length) + ' to the queue'); this.soon(); }
@@ -62,8 +62,8 @@ class UpNext extends Component {
         const m = S(16), top = this.y + this.top, H = this.row, off = this.scroll.offset, g = TYPE.small(), D = this.drag;
         if (!this.list.length) text(gr, this.fav ? 'No favorites yet. Press the heart next to a song.' : !fb.IsPlaying ? 'Nothing playing' : this.again ? 'This track plays again' : 'This is the last track', g, T.sub, this.x + m, this.y, this.w - 2 * m, this.h, DT.C);
         const Z = this.fold, W = this.swipe;                                 // fold: cac bai duoi bai vua bo troi len lap cho trong
-        for (let i = 0; i < this.list.length; i++) { const y = top + this.topOf(i) - off + (Z && i >= Z.i ? Math.round(H * Z.k) : 0); if (y + H <= top) continue; if (y >= this.y + this.h) break; const dx = W && W.r === this.list[i] ? Math.round(W.dx) : 0; if (dx) this.paintTrash(gr, y, -dx, W.armed); this.paintRow(gr, i, y, dx); }
-        if (this.sect) { const y = top + this.n * H - off + (Z && this.n > Z.i ? Math.round(H * Z.k) : 0); if (y < this.y + this.h && y + this.gap > top) text(gr, this.sect, TYPE.smallBold(), mix(this.ground(y), T.text, 0.7), this.x + m, y + S(12), this.w - 2 * m, S(24)); }
+        for (let i = 0; i < this.list.length; i++) { const y = top + this.topOf(i) - off + (Z && i >= Z.i ? Math.round(Z.h * Z.k) : 0); if (y + H <= top) continue; if (y >= this.y + this.h) break; const dx = W && W.r === this.list[i] ? Math.round(W.dx) : 0; if (dx) this.paintTrash(gr, y, -dx, W.armed); this.paintRow(gr, i, y, dx); }
+        if (this.sect) { const y = top + this.n * H - off + (Z && this.n > Z.i ? Math.round(Z.h * Z.k) : 0); if (y < this.y + this.h && y + this.gap > top) text(gr, this.sect, TYPE.smallBold(), mix(this.ground(y), T.text, 0.7), this.x + m, y + S(12), this.w - 2 * m, S(24)); }
         if (D && (D.slot >= 0 || D.to >= 0)) { const y = Math.max(top, Math.min(this.y + this.h - S(3), top + (D.to >= 0 ? this.topOf(D.to) : D.slot * H) - off - S(1))); roundRect(gr, this.x + S(12), y, this.w - S(24), S(3), S(1), T.accent); }
         this.paintHead(gr, m, top, g); this.scroll.paint(gr);
         if (this.over >= 0) {
@@ -91,14 +91,14 @@ class UpNext extends Component {
     /** dx: dang bi keo sang trai bay nhieu px. */
     paintRow(gr, i, y, dx) {
         const X = this.x + (dx || 0), m = S(16), H = this.row, d = S(40), g = TYPE.small(), r = this.info(this.list[i]), z = this.hot && this.hot.i === i && !this.drag && !this.swipe ? this.hot.z : '', held = this.drag && this.drag.r === r, cy = y + ((H - d) >> 1), tx = X + m + d + S(12);
-        const lw = Math.max(S(34), Math.ceil(gr.CalcTextWidth(r.len || '0:00', g))), rx = X + this.w - m - lw, tw = rx - tx - S(10), bg = this.ground(y + H / 2), dim = held ? 0.35 : 1;
+        const lw = Math.max(S(34), Math.ceil(gr.CalcTextWidth(r.len || '0:00', g))), rx = X + this.w - m - lw, tw = rx - tx - S(10), bg = this.ground(y + H / 2), dim = held ? 0.35 : 1, sub = held ? mix(bg, T.text, 0.24) : ctDim(bg);
         if (z) roundRect(gr, this.x + S(8), y + S(1), this.w - S(16), H - S(2), S(8), RGBA(255, 255, 255, 22));
         const im = this.covers.get(r.key, r.h); if (im) gr.DrawImage(im, X + m, cy, d, d, 0, 0, im.Width, im.Height, 0, Math.round(255 * dim)); else HS.drawNoCover(gr, X + m, cy, d, S(5));
         if (z) { roundRect(gr, this.x + m, cy, d, d, S(5), RGBA(0, 0, 0, 130)); icon(gr, ICON.play, 14, z === 'art' ? T.accent : T.text, this.x + m, cy, d, d); }
-        text(gr, r.t, TYPE.bodyBold(), mix(bg, T.text, dim), tx, y + (r.a ? S(8) : S(18)), tw, S(21)); if (r.a) text(gr, r.a, g, mix(bg, T.text, 0.68 * dim), tx, y + S(29), tw, S(18));
+        text(gr, r.t, TYPE.bodyBold(), mix(bg, T.text, dim), tx, y + (r.a ? S(8) : S(18)), tw, S(21)); if (r.a) text(gr, r.a, g, sub, tx, y + S(29), tw, S(18));
         if (z) { const b = this.actBox(y); if (z === 'act') circle(gr, b.x, b.y, b.w, T.text); icon(gr, r.q ? ICON.clear : ICON.add, r.q ? 11 : 13, z === 'act' ? T.rail : T.text, b.x, b.y, b.w, b.h); }
         else if (this.fav && r.q) icon(gr, ICON.queue, 14, T.accent, rx, y, lw, H);
-        else text(gr, r.len, g, mix(bg, T.text, 0.68 * dim), rx, y, lw, H, DT.R);
+        else text(gr, r.len, g, sub, rx, y, lw, H, DT.R);
     }
     actBox(y) { const d = S(30); return { x: this.x + this.w - S(12) - d, y: y + ((this.row - d) >> 1), w: d, h: d }; }
     paintHead(gr, m, top, g) {
@@ -136,7 +136,7 @@ class UpNext extends Component {
     leave() { this.scroll.move(-1, -1); this.hot = null; HS.tip(''); window.SetCursor(32512); this.repaint(); }
     down(x, y) { HS.tip(''); this.press = null; if (this.scroll.down(x, y)) return; const h = this.at(x, y); this.press = h && Object.assign({ x, y }, h); }
     up(x, y) {
-        if (this.scroll.up()) return; if (this.swipe) { this.letGo(); return; } const p = this.press, D = this.drag; this.press = null; if (D) { this.cancel(); if (D.out) this.remove(D.r); else if (D.to >= 0) this.place(D.r, D.to); else if (D.slot >= 0) this.drop(D.r, D.slot); if (this.dirty) this.build(); return; }
+        if (this.scroll.up()) return; if (this.swipe) { this.letGo(); return; } const p = this.press, D = this.drag; this.press = null; if (D) { this.cancel(); if (D.out) this.remove(D.r, this.list.indexOf(D.r)); else if (D.to >= 0) this.place(D.r, D.to); else if (D.slot >= 0) this.drop(D.r, D.slot); if (this.dirty) this.build(); return; }
         if (!p || !this.same({ b: p.b, i: p.i, z: p.z }, Object.assign({ b: undefined, i: undefined, z: undefined }, this.at(x, y)))) return;
         if (p.b === 'x') this.shut(); else if (p.b === 'clear') this.clear(); else if (p.b === 'undo') this.undo(); else if (p.b === 'fav') this.showFav(!this.fav); else if (p.b === 'all') this.addAll(); else if (p.z === 'art') this.play(this.list[p.i]); else if (p.z === 'act') this.flip(this.list[p.i]);
     }
@@ -154,24 +154,31 @@ class UpNext extends Component {
     }
     /** Tha tay: du xa hoac vut nhanh thi bo bai do, khong thi troi ve cho cu. */
     letGo() {
-        const W = this.swipe, off = W.armed || (-W.dx > S(36) && -W.dx / Math.max(1, Date.now() - W.t) > 0.7 * HS.scale), from = W.dx, to = off ? -this.w : 0; if (W.gone) return; W.gone = true; W.armed = off; let k = 0;
-        HS.animate('queueswipe', dt => {
-            if (this.swipe !== W) return false; k = Math.min(1, k + dt / (off ? 0.14 : 0.2)); W.dx = from + (to - from) * (1 - Math.pow(1 - k, 3)); this.repaint(); if (k < 1) return true;
-            this.swipe = null; if (off) this.remove(W.r, W.i); else if (this.dirty) this.build(); return false;
+        const W = this.swipe, off = W.armed || (-W.dx > S(36) && -W.dx / Math.max(1, Date.now() - W.t) > 0.7 * HS.scale), from = W.dx, to = off ? -this.w : 0; if (W.gone) return; W.gone = true; W.armed = off;
+        HS.tween('queueswipe', off ? HS.PACE.quick : HS.PACE.list, e => {
+            if (this.swipe !== W) return false; W.dx = from + (to - from) * e; this.repaint(); if (e < 1) return true;
+            this.swipe = null; if (off) this.remove(W.r, W.i); else if (this.dirty) this.build();
         });
     }
     /** Bo mot bai khoi hang doi, hoac khoi cac bai sap phat. at: hang vua trong, de cac bai duoi troi len. */
     remove(r, at) {
-        const P = HS.plan; let done = false;
+        const P = HS.plan, was = this.fold; let done = false;
         if (r.q) P.hold(() => { const q = this.queue(); let k = r.q - 1; if (!(q[k] && q[k].h.Compare(r.h))) k--; if (!(q[k] && q[k].h.Compare(r.h))) return; plman.RemoveItemFromPlaybackQueue(q[k].at); this.keep({ one: q[k], k }); done = true; });      // k--: vua sang bai trong luc keo
         else {
             const f = this.from, k = this.list.indexOf(r);
             if (k >= this.n && !P.on && f && this.here(r)) { P.custom(f, plman.PlaybackOrder === 1); r.s = P.pos + 1 + k - this.n; }
             const o = P.on && P.seq[r.s] === r.i ? P.skip(r.s) : null; if (o) { this.keep({ skip: o }); done = true; }
         }
-        this.build(); if (!done || at === undefined || at >= this.list.length) return; const Z = this.fold = { i: at, k: 1 }; let t = 0;
-        HS.animate('queuefold', dt => { if (this.fold !== Z) return false; t = Math.min(1, t + dt / 0.18); Z.k = Math.pow(1 - t, 3); if (t >= 1) this.fold = null; this.repaint(); return t < 1; });
+        this.build(); if (done && at !== undefined && at < this.list.length && this.fold === was) this.rise(at, this.row);
     }
+    /** Bai dau vua duoc phat (hay vua bo): danh sach moi dung bang danh sach cu bot dong dau thi ca danh sach troi len; khac di thi thay ngay. */
+    follow(was) {
+        const l = this.list, o = was.l, n = Math.min(l.length, Math.ceil(this.h / this.row) + 1); if (o.length < 2 || o.length < Math.min(n, l.length) || o[0].h.Compare(o[1].h)) return;
+        for (let i = 0; i < n && i + 1 < o.length; i++) if (!l[i].h.Compare(o[i + 1].h)) return;
+        this.rise(0, was.y - this.top - this.topOf(0) + (this.fold ? Math.round(this.fold.h * this.fold.k) : 0));       // chuyen bai lien tay: troi tiep tu cho dang dung
+    }
+    /** Cac dong tu dong at tro di dang lech xuong h px, troi ve cho. */
+    rise(at, h) { const Z = this.fold = { i: at, h: Math.min(h, this.row * 2 + S(42)), k: 1 }; HS.tween('queuefold', HS.PACE.list, e => { if (this.fold !== Z) return false; Z.k = 1 - e; if (e === 1) this.fold = null; this.repaint(); }); }
     // Keo trong hang doi: doi thu tu; keo mot bai cua playlist len hang doi: chen vao dung cho do
     lift(p, x, y) { this.drag = { r: this.list[p.i], x, y, slot: -1, to: -1, st: {} }; this.press = null; this.hot = null; HS.tip(''); window.SetCursor(32646); this.aim(); HS.animate('queuedrag', () => { if (!this.drag) return false; const t = this.y + this.top; HS.edgeScroll(this.drag.st, this.scroll, this.drag.y, t, this.y + this.h, S(36), this.row); this.aim(); return true; }); }
     aim() {
@@ -247,7 +254,7 @@ class UpNext extends Component {
             this.keep(null); this.write([this.fav ? { h: r.h, pl: r.pl, i: r.i } : q[k]].concat(k < 0 ? q : q.slice(0, a).concat(q.slice(k + 1))));
             if (fb.IsPlaying) fb.Next(); else fb.Play(); return;
         }
-        if (this.here(r)) plman.ExecutePlaylistDefaultAction(r.pl, r.i); else this.build();
+        if (this.here(r)) HS.playRow(r.pl, r.i); else this.build();
     }
     rightUp(x, y) {
         const h = this.at(x, y), r = h && h.i >= 0 ? this.list[h.i] : null, tail = [HS.plan.mode === 'shuffle' && !this.fav ? { t: 'Shuffle again', f: () => HS.plan.again() } : null, { t: this.fav ? 'Show the queue' : 'Add from Favorites', f: () => this.showFav(!this.fav) }, { t: 'Empty the queue', off: !this.n, f: () => this.clear() }, this.big ? { t: 'Close large lyrics', f: () => window.NotifyOthers('hs_lyrview', '') } : this.bare ? null : { t: 'Back to lyrics', f: () => this.shut() }];

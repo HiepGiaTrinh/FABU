@@ -3,8 +3,12 @@
 // Ten ngan thi xep hai cot de thay duoc nhieu playlist cung luc.
 
 const PL = { NONE: -1, ADD: -2, HAND: 32649, ARROW: 32512, PROP_COVERS: 'HS.Bia nho trong danh sach playlist' };
-/** Ten trong thanh ben: sang hon chu phu, diu hon hang dang chon. */
-const sideInk = () => mix(T.sub, T.text, 0.6);
+/** Cho sang nhat cua nen thanh ben; k: do sang cua o chon / re chuot phu len, c: mau cua o do. */
+const sideBg = (k, c) => mix(HS.bg.on ? HS.bg.top : HS.tone(0.75), c || mix(RGB(255, 255, 255), T.accent, 0.5), k || 0);
+/** So bai, nam...: mo theo nen that nen bia sang hay toi deu doc duoc. lit: tren o dang sang. */
+const sideDim = lit => { const bg = sideBg(lit ? 0.16 : 0); return lit ? ctDim(bg) : ctInk(bg + 'f', () => { let k = 0.46, c; do c = mix(T.text, bg, k); while (contrast(c, bg) < 4.5 && (k -= 0.03) > 0); return c; }); };
+/** Ten trong thanh ben: sang hon chu phu, diu hon hang dang chon. Nen cang sang thi cang gan trang, van noi hon nam va so bai. */
+const sideInk = () => { const bg = sideBg(); return ctInk(bg + 's', () => { const lim = 1.3 * contrast(sideDim(false), bg); let k = 0.6, c; do c = mix(SUB, T.text, k); while (contrast(c, bg) < lim && (k += 0.1) < 1.05); return c; }); };
 
 /**
  * Go vai chu de nhay toi ten khop, khong can o tim kiem. Bo dau, bo hoa thuong; go lai cung mot chu thi sang ten ke tiep.
@@ -51,6 +55,65 @@ class TypeAhead {
         text(gr, s, f, this.miss ? T.sub : T.accent, x - w, y, w, h, DT.C);
     }
 }
+
+/** Sap xep va don mot playlist. Moi viec mot buoc hoan tac; khong doi gi thi khong ghi buoc nao. Khong dung toi file nhac. */
+const PT = {
+    TEXT: [['Artist and album', 'artist and album', '%album artist%|%album%|$num(%discnumber%,3)|$num(%tracknumber%,4)|%title%'], ['Title', 'title', '%title%|%artist%']],
+    added: fb.TitleFormat('$if2(%added%,%last_modified%)'), scan: 0,
+    free(pl, action) { try { if (plman.IsAutoPlaylist(pl)) return false; } catch (e) { } return (plman.GetPlaylistLockedActions(pl) || []).indexOf(action) < 0; },
+    keys(l) { const out = []; for (let i = 0; i < l.Count; i++) out.push(HS.fav.key(l[i])); return out; },
+    sorts(pl, act) { return this.TEXT.map(s => ({ t: s[0], f: act(() => this.byText(pl, s)) })).concat([{ t: 'Date added', f: act(() => this.byDate(pl)) }, '-', { t: 'Reverse order', f: act(() => this.reverse(pl)) }, { t: 'Shuffle order', f: act(() => this.shuffle(pl)) }]); },
+    byText(pl, s) {
+        const l = plman.GetPlaylistItems(pl), c = l.Clone(), was = this.keys(l); c.OrderByFormat(fb.TitleFormat(s[2]), 1); if (this.keys(c).every((k, i) => k === was[i])) { this.still(pl); return; }
+        this.change(pl, () => plman.SortByFormat(pl, s[2]), 'Sorted ' + HS.tracks(l.Count) + ' in “' + plman.GetPlaylistName(pl) + '” by ' + s[1]);
+    },
+    /** Moi nhat len dau, tinh toi phut: cac bai cung mot dot giu thu tu dang co. Khong biet ngay (YouTube) thi xuong cuoi. */
+    byDate(pl) {
+        const l = plman.GetPlaylistItems(pl), d = this.added.EvalWithMetadbs(l).map(v => /^\d/.test(v) ? v.slice(0, 16) : ''), o = d.map((v, i) => i).sort((a, b) => d[a] === d[b] ? a - b : d[a] < d[b] ? 1 : -1);
+        this.order(pl, o, 'Sorted ' + HS.tracks(o.length) + ' in “' + plman.GetPlaylistName(pl) + '” by date added');
+    },
+    reverse(pl) { const n = plman.PlaylistItemCount(pl); this.order(pl, Array.from({ length: n }, (_, i) => n - 1 - i), 'Reversed ' + HS.tracks(n) + ' in “' + plman.GetPlaylistName(pl) + '”'); },
+    shuffle(pl) {
+        const o = Array.from({ length: plman.PlaylistItemCount(pl) }, (_, i) => i); for (let i = o.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)), t = o[i]; o[i] = o[k]; o[k] = t; }
+        this.order(pl, o, 'Shuffled ' + HS.tracks(o.length) + ' in “' + plman.GetPlaylistName(pl) + '”');
+    },
+    still(pl) { HS.say('“' + plman.GetPlaylistName(pl) + '” is already in this order'); },
+    /** o[k]: chi so cu cua bai se dung o cho k. */
+    order(pl, o, text) { if (o.every((v, i) => v === i)) this.still(pl); else this.change(pl, () => plman.ReorderPlaylistItems(pl, o), text); },
+    change(pl, f, text) { if (!this.free(pl, 'ReorderItems')) { HS.say('This playlist is locked'); return; } plman.UndoBackup(pl); if (f() === false) HS.say('“' + plman.GetPlaylistName(pl) + '” could not be sorted'); else HS.noteItems(pl, text); },
+    take(pl, at, text) {
+        if (!this.free(pl, 'RemoveItems')) { HS.say('This playlist is locked'); return; }
+        plman.UndoBackup(pl); plman.ClearPlaylistSelection(pl); plman.SetPlaylistSelection(pl, at, true); plman.RemovePlaylistSelection(pl, false); HS.noteItems(pl, text);
+    },
+    /** Trung: cung duong dan va subsong; giu bai dau tien. */
+    dupes(pl) {
+        const seen = new Set(), at = [], name = plman.GetPlaylistName(pl); this.keys(plman.GetPlaylistItems(pl)).forEach((k, i) => { if (seen.has(k)) at.push(i); else seen.add(k); });
+        if (at.length) this.take(pl, at, 'Removed ' + at.length + (at.length === 1 ? ' duplicate' : ' duplicates') + ' from “' + name + '”'); else HS.say('No duplicates in “' + name + '”');
+    },
+    /** File tren o dia hay thu muc chia se, duong dan khong co gi la; con lai (YouTube, file nen, duong dan qua dai, ten ket thuc bang cham hay dau cach) tra ve null: khong dam ket luan la mat. */
+    local(h) { const m = /^file:\/\/((?:[A-Za-z]:|\\\\[^\\?.][^\\]*\\[^\\]+)\\)(.+)$/.exec(h.RawPath); return m && m[1].length + m[2].length < 250 && !/[ .](\\|$)/.test(m[2]) ? { root: m[1], path: m[1] + m[2] } : null; },
+    dir(r) { try { return !!utils.IsDirectory(r); } catch (e) { return false; } },
+    /** Tim file da mat, chia nhip de giao dien khong khung. O dia hay thu muc chia se vang mat thi thoi han. Thay du roi moi hoi, chi xoa dong trong playlist. ask(muc): mo menu hoi. */
+    missing(pl, ask) {
+        const id = HS.plId(pl), name = plman.GetPlaylistName(pl), l = plman.GetPlaylistItems(pl), n = l.Count, roots = new Set(), files = new Map(), bad = [], run = ++this.scan; let k = 0, all = 0;
+        const away = r => HS.say(r + ' is not available, so nothing was removed'), lost = () => Array.from(roots).find(r => !this.dir(r));
+        const step = () => {
+            if (run !== this.scan) return; const t = HS.clock();
+            for (; k < n && HS.clock() - t < 8; k++) {
+                const h = l[k], f = this.local(h); if (!f) continue; if (!roots.has(f.root)) { if (!this.dir(f.root)) { away(f.root); return; } roots.add(f.root); }
+                all++; if (!files.has(f.path)) files.set(f.path, utils.FileExists(f.path)); if (!files.get(f.path)) bad.push({ i: k, h });
+            }
+            if (k < n) { setTimeout(step, 10); return; }
+            const r = lost(); if (r) { away(r); return; } if (!bad.length) { HS.say(all ? 'No missing files in “' + name + '”' : 'No files on this computer to check in “' + name + '”'); return; }
+            ask([{ t: bad.length + ' of ' + all + (all === 1 ? ' file' : ' files') + ' not found', note: true }, '-', { t: 'Remove ' + HS.tracks(bad.length) + ' from the playlist', danger: true, f: () => {
+                const p = plman.FindByGUID(id), now = p < 0 ? null : plman.GetPlaylistItems(p), q = lost(); if (q) { away(q); return; }
+                if (!now || !bad.every(b => b.i < now.Count && now[b.i].Compare(b.h))) { HS.say('The playlist changed, so nothing was removed'); return; }
+                this.take(p, bad.map(b => b.i), 'Removed ' + HS.tracks(bad.length) + ' with missing files from “' + name + '”');
+            } }, { t: 'Keep them', f: () => { } }]);
+        };
+        HS.say('Checking the files in “' + name + '”'); setTimeout(step, 30);
+    }
+};
 
 class PlaylistPane extends Component {
     /** side: thanh ben chua khung nay (muon phep do chu va o tim kiem). */
@@ -186,7 +249,7 @@ class PlaylistPane extends Component {
         if (!this.drag && !dropping) this.hot = this.at(this.mx, this.my);     // dung ca khi danh sach cuon duoi con tro
         HS.fillSide(gr, this.x, this.y, this.w, this.h); if (this.covers) this.thumbs.begin(S(28), S(4));
         if (l.h > 0) {
-            if (!n) text(gr, 'No playlists yet', TYPE.small(), T.sub, l.x + S(8), l.y, l.w - S(16), this.row);
+            if (!n) text(gr, 'No playlists yet', TYPE.small(), sideDim(true), l.x + S(8), l.y, l.w - S(16), this.row);
             const off = this.scroll.offset, first = Math.floor(off / this.row) * this.cols, last = Math.min(n, (Math.floor((off + l.h) / this.row) + 1) * this.cols);
             for (let i = first; i < last; i++) this._paintCell(gr, i);
             this.side._fade(gr, l.y, true, off); this.side._fade(gr, l.y + l.h, false, this.scroll.max - off);
@@ -219,7 +282,7 @@ class PlaylistPane extends Component {
         if (this.covers) this._paintFace(gr, i, c.x + S(8), c.y + Math.round((c.h - S(28)) / 2));
         else if (i === HS.fav.pl) HS.heart(gr, true, 15, 0, c.x + S(7), c.y, S(20), c.h); else icon(gr, live ? ICON.volume : ICON.playlist, 14, T.accent, c.x + S(7), c.y, S(20), c.h);
         const right = c.x + c.w - S(8), left = c.x + (this.covers ? S(46) : S(34));
-        text(gr, p.label, TYPE.small(), T.sub, right - p.labelW - S(4), c.y, p.labelW + S(4), c.h, DT.R);
+        text(gr, p.label, TYPE.small(), ctDim(sideBg(hot ? 0.25 : 0.15, T.accent)), right - p.labelW - S(4), c.y, p.labelW + S(4), c.h, DT.R);
         text(gr, p.name, TYPE.name(), T.text, left, c.y, Math.max(1, right - p.labelW - S(10) - left), c.h);
     }
     /** Bia nho cua playlist i. Dang cho: o mau nhe; dang phat: phu toi, loa mau nhan nam ngay tren bia nen khong lan cho cua ten. */
@@ -233,16 +296,16 @@ class PlaylistPane extends Component {
         const p = this.lists[i], c = this.cell(i), pad = S(1), on = i === this._cursor();
         const hot = this.drag ? i === this.drag.from : this.drop >= 0 ? i === this.drop : i === this.hot || i === this.context;
         if (i === this.drop) this.side._ring(gr, c.x, c.y + pad, c.w, c.h - 2 * pad, HS.side(on ? 0.16 : 0.09));
-        else if (on || hot) roundRect(gr, c.x, c.y + pad, c.w, c.h - 2 * pad, S(8), on ? HS.lit(0.16) : HS.lit(0.09));
+        else if (on || hot) roundRect(gr, c.x, c.y + pad, c.w, c.h - 2 * pad, S(8), HS.lit(!on ? 0.09 : i === this.active && (this.side.view !== 'playlist' || (this.pin && i === this.pinned)) ? (hot ? 0.13 : 0.1) : 0.16));      // da sang o cho khac (trang khac, o ghim): o nay lui mot bac
         const live = i === this.playing; let left = c.x + S(8), end = c.x + c.w - S(8);
         if (this.covers) { this._paintFace(gr, i, left, c.y + Math.round((c.h - S(28)) / 2)); left = c.x + S(46); }
         else if (live) { icon(gr, ICON.volume, 12, p.dot || T.accent, left - S(1), c.y, S(16), c.h); left += S(20); }
         else if (i === HS.fav.pl) { HS.heart(gr, true, 14, 0, left - S(1), c.y, S(16), c.h); left += S(20); }
         else if (p.dot) { circle(gr, left + S(1), c.y + Math.round((c.h - S(8)) / 2), S(8), p.dot); left += S(16); }      // mau rieng nguoi dung chon cho playlist nay
         if (this.tally && (this.cols === 1 || left + p.nameW + p.labelW + S(10) <= end)) {      // hai cot ma chat: bo so bai chu khong cat ten
-            text(gr, p.label, TYPE.small(), on || hot ? T.sub : T.faint, end - p.labelW - S(4), c.y, p.labelW + S(4), c.h, DT.R); end -= p.labelW + S(8);
+            text(gr, p.label, TYPE.small(), sideDim(on || hot), end - p.labelW - S(4), c.y, p.labelW + S(4), c.h, DT.R); end -= p.labelW + S(8);
         }
-        text(gr, p.name, TYPE.name(), live ? T.accent : on || hot ? T.text : sideInk(), left, c.y, Math.max(1, end - left + S(2)), c.h);
+        text(gr, p.name, TYPE.name(), live && !on ? ctAccentOn(sideBg(hot ? 0.09 : 0)) : on || hot ? T.text : sideInk(), left, c.y, Math.max(1, end - left + S(2)), c.h);
     }
     /** Vach chi cho playlist se nam khi tha. */
     _paintDropLine(gr) {
@@ -289,7 +352,7 @@ class PlaylistPane extends Component {
         // Dung o cua lan bam dau: o mep vua duoc cuon vao co the da troi khoi con tro
         const i = this.pressAt; if (!(i >= 0 && i < this.lists.length)) { this.down(x, y); return; }
         this.press = PL.NONE; this.open(i);
-        if (this.lists[i].count > 0) plman.ExecutePlaylistDefaultAction(i, 0);
+        if (this.lists[i].count > 0) HS.playRow(i, 0);
     }
     wheel(step) { if (this.scroll.max > 0) this.scroll.by(-step * this.row * 2); }
     // ---------- Ban phim ----------
@@ -308,7 +371,7 @@ class PlaylistPane extends Component {
         if (this.drag) return;
         const to = { 38: at - c, 40: at + c, 37: at - 1, 39: at + 1, 36: 0, 35: this.lists.length - 1 }[vk];
         if (to !== undefined) { this.ahead.end(); if (to >= 0 && to < this.lists.length) this._pick(to); }
-        else if (vk === 13 && at >= 0 && this.lists[at]) { this.ahead.end(); this._unpick(); this.open(at); if (this.lists[at].count > 0) plman.ExecutePlaylistDefaultAction(at, 0); }
+        else if (vk === 13 && at >= 0 && this.lists[at]) { this.ahead.end(); this._unpick(); this.open(at); if (this.lists[at].count > 0) HS.playRow(at, 0); }
     }
     char(code) { if (!this.drag) this.ahead.char(code); }
     focus(on) { this.focused = on; this.side._shortcuts(on); if (!on) { this._endDrag(); this.ahead.end(); this._unpick(); } }
@@ -385,6 +448,8 @@ class PlaylistPane extends Component {
     _ask(prompt, caption, value) {
         try { return utils.InputBox(window.ID, prompt, caption, value, true).trim() || null; } catch (e) { return null; }
     }
+    /** Mo menu hoi khi viec chay ngam xong; dang mo menu khac thi doi no dong. */
+    _later(x, y, l, n) { if (HS.menuBox && HS.menuBox.open) { if ((n || 0) < 100) setTimeout(() => this._later(x, y, l, (n || 0) + 1), 300); } else HS.popup(x, y, l); }
     noteNew(pl) { HS.note({ k: 'create', id: HS.plId ? HS.plId(pl) : '' }, 'Created playlist “' + plman.GetPlaylistName(pl) + '”'); }
     create() {
         const name = this._ask('Playlist name', 'New playlist', 'New playlist');
@@ -407,12 +472,14 @@ class PlaylistPane extends Component {
         const act = f => () => { if (!same()) return; try { f(); } catch (e) { console.log('HS sidebar, menu playlist: ' + e); } this.refresh(); };
         this.context = i; this.repaint();
         HS.popup(x, y, [
-            { t: 'Play', off: !(p.count > 0) || no('ExecuteDefaultAction'), f: act(() => { this.open(i); plman.ExecutePlaylistDefaultAction(i, 0); }) },
+            { t: 'Play', off: !(p.count > 0) || no('ExecuteDefaultAction'), f: act(() => { this.open(i); HS.playRow(i, 0); }) },
             { t: 'Rename', off: no('RenamePlaylist'), f: act(() => {
                 const next = this._ask('New name', 'Rename playlist', name);
                 if (next && next !== name && same()) { plman.RenamePlaylist(i, next); HS.note({ k: 'rename', id: gid, old: name, now: next }, 'Renamed to “' + next + '”'); }
             }) },
             { t: 'Duplicate', f: act(() => { const j = plman.DuplicatePlaylist(i, name + ' (copy)'); this.noteNew(j); this.refresh(); this.open(j); }) },
+            { t: 'Sort by', off: !(p.count > 1) || !PT.free(i, 'ReorderItems'), sub: PT.sorts(i, act) },
+            { t: 'Clean up', off: !(p.count > 0) || !PT.free(i, 'RemoveItems'), sub: [{ t: 'Remove duplicates', f: act(() => PT.dupes(i)) }, { t: 'Remove missing files', f: act(() => PT.missing(i, l => this._later(x, y, l))) }] },
             '-'].concat(HS.look ? HS.look.items(i) : [], ['-', add, faces, '-',
             { t: 'Delete', off: no('RemovePlaylist'), danger: true, sub: [{ t: 'Delete “' + name + '”', danger: true, f: act(() => {
                 const active = plman.ActivePlaylist === i; plman.RemovePlaylistSwitch(i);

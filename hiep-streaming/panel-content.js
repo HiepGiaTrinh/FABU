@@ -22,5 +22,6 @@ include('history.js');
     HS.useMenu(); HS.menuHost = true; HS.hist.start(c, { lyrics: lyr, view, pick });
     HS.watchScreen(false);
     setTimeout(() => HS.fav.ensure(), 1500);
+    setTimeout(() => HS.thumb.tidy(), 8000);
     setTimeout(() => { if (!HS.lyrics.raw) window.NotifyOthers('hs_lyrask', ''); }, 2500);
 })();

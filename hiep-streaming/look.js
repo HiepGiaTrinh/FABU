@@ -7,17 +7,15 @@ HS.look = {
     FILE: (fb.ProfilePath || '') + 'hiep-streaming\\looks.json', DIR: (fb.ProfilePath || '') + 'hiep-streaming\\covers\\', map: null, task: -1, wait: null, pairs: {},
     COLORS: [['Red', 354, 0.62], ['Orange', 22, 0.7], ['Amber', 42, 0.7], ['Green', 142, 0.5], ['Teal', 178, 0.55], ['Blue', 212, 0.62], ['Indigo', 242, 0.6], ['Purple', 274, 0.55], ['Pink', 326, 0.6], ['Gray']],
     load() {
-        if (this.map) return this.map; this.map = {};
-        try { if (utils.FileExists(this.FILE)) this.map = JSON.parse(utils.ReadTextFile(this.FILE, 65001).replace(/^\uFEFF/, '')) || {}; } catch (e) { console.log('HS look: ' + e); }
-        return this.map;
+        return this.map || (this.map = HS.store.load(this.FILE));
     },
     get(id) { return (id && this.load()[id]) || {}; },
     set(id, patch) {
         if (!id) return; const m = this.load(), was = m[id] || {}, e = Object.assign({}, was, patch); Object.keys(e).forEach(k => { if (!e[k]) delete e[k]; }); if (e.art !== 'file') delete e.f;
         if (Object.keys(e).length) m[id] = e; else delete m[id];
-        try { utils.WriteTextFile(this.FILE, JSON.stringify(m), false); } catch (x) { console.log('HS look: ' + x); }
+        const ok = HS.store.save(this.FILE, m);
         window.NotifyOthers('hs_look', JSON.stringify([id, m[id] || null])); HS.host.emit('look', id);
-        if (was.f && was.f !== e.f) setTimeout(() => { try { utils.RemovePath(this.DIR + was.f); } catch (x) { } }, 8000);      // anh cu do chinh giao dien chep vao day
+        if (ok && was.f && was.f !== e.f) setTimeout(() => { try { utils.RemovePath(this.DIR + was.f); } catch (x) { } }, 8000);      // anh cu do chinh giao dien chep vao day
     },
     received(info) { const [id, e] = JSON.parse(info), m = this.load(); if (e) m[id] = e; else delete m[id]; HS.host.emit('look', id); },
     /** Kieu bia dang dung. */
@@ -74,13 +72,13 @@ HS.look.pickBack = function () {
     if (this.backTask >= 0) return; const dir = (fb.ProfilePath || '') + 'hiep-streaming', B = HS.bg, f = 'bg-' + Date.now().toString(36) + '.jpg';
     try {
         if (!utils.FileExists(B.DIR)) utils.CreateFolder(B.DIR); this.backFile = f;
-        this.backTask = utils.RunCmdAsync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', dir + '\\pick.ps1', '-Out', B.DIR + f, '-Small', B.DIR + B.small(f), '-Max', '1920', '-Title', 'Choose a background picture'], dir, 0, 600000);
+        this.backTask = utils.RunCmdAsync('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', dir + '\\pick.ps1', '-Out', B.DIR + f, '-Small', B.DIR + B.small(f), '-Max', '2560', '-Title', 'Choose a background picture'], dir, 0, 600000);
     } catch (e) { this.backTask = -1; console.log('HS background: ' + e); }
 };
 HS.look.pickedBack = function (ok, out) {
     this.backTask = -1; if (/^NONE/m.test(out)) return; const B = HS.bg, was = B.opt.f;
     if (!ok || !/^SAVED/m.test(out)) { console.log('HS background: ' + out.slice(0, 300)); HS.say('That picture could not be opened. Try a JPG or PNG.'); return; }
-    B.send({ m: 'file', f: this.backFile }); if (was) setTimeout(() => [was, B.small(was)].forEach(q => { try { utils.RemovePath(B.DIR + q); } catch (e) { } }), 8000);      // ban cu do chinh giao dien chep vao day
+    B.send({ m: 'file', f: this.backFile, t: null }); if (was) setTimeout(() => [was, B.small(was)].forEach(q => { try { utils.RemovePath(B.DIR + q); } catch (e) { } }), 8000);      // ban cu do chinh giao dien chep vao day
 };
 HS.look.backTask = -1;
 function on_run_cmd_async_done(id, ok, code, out, err) { const s = (out || '') + '\n' + (err || ''); if (id === HS.look.task) HS.look.picked(ok, s); else if (id === HS.look.backTask) HS.look.pickedBack(ok, s); }

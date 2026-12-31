@@ -8,7 +8,7 @@ const CT = HS.sized({
     PL_NAME: 'Now playing album',
     NO_LIB: ['Your library is empty', 'Choose your music folder in library settings. foobar2000 scans it and your music shows up here.', 'Open library settings'],
     ARTIST_SORTS: [['name', 'Name'], ['tracks', 'Most tracks'], ['added', 'Recently added']],
-    SORTS: [['added', 'Recently added'], ['name', 'Name'], ['artist', 'Artist']]
+    SORTS: [['added', 'Recently added'], ['name', 'Name'], ['artist', 'Artist'], ['year', 'Year'], ['random', 'Random']]
 }, () => ({ M: S(24), INSET: S(16), ROW: S(56), SLIM: S(36), GROUP: S(64), GAP: S(18), HEAD: S(36), BAR: S(48), THUMB: S(44), SCROLL: S(14) }));
 const CT_TF = {
     file: fb.TitleFormat('%filename%'),
@@ -55,12 +55,6 @@ function ctHiRes(hr, from, to) {
     return v;
 }
 function ctLighter(c) { return mix(c, RGB(255, 255, 255), 0.16); }
-const CT_INKS = new Map();
-function ctInk(key, make) { let c = CT_INKS.get(key); if (c === undefined) { if (CT_INKS.size > 600) CT_INKS.clear(); CT_INKS.set(key, c = make()); } return c; }
-/** Chữ phụ: màu chữ pha ngay từ nền bg nên cùng sắc với nền, luôn đủ tương phản. low: mờ thêm một bậc (số thứ tự, tên cột). */
-function ctDim(bg, low) { if (HS.bg.on && luminance(bg) < HS.bg.topL) bg = HS.bg.top; return ctInk(bg + (low ? 'l' : 'd'), () => { let k = low ? 0.4 : 0.3, c; do c = mix(T.text, bg, k); while (contrast(c, bg) < 5.2 && (k -= 0.04) > 0); return c; }); }
-/** Màu nhấn dùng làm chữ trên nền bg: sáng thêm tới khi đọc rõ. */
-function ctAccentOn(bg) { return ctInk(T.accent + 'a' + bg, () => { let k = 0, c = T.accent; while (contrast(c, bg) < 4.8 && (k += 0.08) < 1) c = mix(T.accent, RGB(255, 255, 255), k); return c; }); }
 let ctMeasureGr = null;
 /** Đo chữ ngoài on_paint. */
 function ctTextWidth(str, font) {
@@ -153,10 +147,10 @@ function ctAllows(pl, action) { return pl >= 0 && plman.GetPlaylistLockedActions
 
 /**
  * Menu chuột phải: mục riêng ở trên, lệnh của foobar2000 cho items ở dưới.
- * own: [[nhãn, hàm, bật?, phím tắt?], ...]; init(manager) nạp ngữ cảnh cho menu gốc.
+ * own: [[nhãn, hàm, bật?, phím tắt?], ...] hoặc mục viết sẵn kiểu menu.js; init(manager) nạp ngữ cảnh cho menu gốc.
  */
 function ctMenu(x, y, own, items, init) {
-    HS.popup(x, y, own.map(o => ({ t: o[0], f: o[1], off: o[2] === false, hint: o[3] })).concat(['-'], HS.trackMenu(x, y, items, init)));
+    HS.popup(x, y, own.map(o => Array.isArray(o) ? { t: o[0], f: o[1], off: o[2] === false, hint: o[3] } : o).concat(['-'], HS.trackMenu(x, y, items, init)));
 }
 function ctQueueAndAppend(items, from) {
     const ap = plman.ActivePlaylist, own = [['Add to queue', () => {
@@ -169,6 +163,33 @@ function ctQueueAndAppend(items, from) {
     }, ctAllows(ap, 'AddItems')]);
     return own;
 }
+// ---------- Thêm / chuyển bài sang playlist khác ----------
+const CT_SENT = [];      // GUID các playlist vừa nhận bài, mới nhất trước; chỉ nhớ trong phiên này
+function ctAuto(pl) { try { return !!plman.IsAutoPlaylist(pl); } catch (e) { return false; } }
+/** Playlist này nhận bài được: không khoá, không tự động, không phải playlist tạm của giao diện. */
+function ctTakes(pl) { const n = plman.GetPlaylistName(pl); return n !== CT.PL_NAME && n !== 'Now playing library' && HS.canAdd(pl) && !ctAuto(pl); }
+/** Mục menu cho items. src: playlist nguồn (-1: không có); cut: { ok(), run(tên đích) } gỡ bài khỏi nguồn, không có thì chỉ thêm. */
+function ctSendMenu(items, src, cut) {
+    const all = []; for (let p = 0; p < plman.PlaylistCount; p++) if (p !== src && ctTakes(p)) all.push({ id: HS.plId(p), t: plman.GetPlaylistName(p) });
+    const last = CT_SENT.map(id => all.find(q => q.id === id)).filter(Boolean), list = last.concat(['-'], all.filter(q => last.indexOf(q) < 0), ['-', { id: '', t: 'New playlist' }]);
+    const sub = c => list.map(q => q === '-' ? q : { t: q.t, f: () => ctSend(items, q.id, c) });
+    return [{ t: 'Add to playlist', sub: sub(null) }].concat(cut ? [{ t: 'Move to playlist', sub: sub(cut) }] : []);
+}
+function ctMoved(n, from, to) { return 'Removed ' + HS.tracks(n) + ' from “' + from + '”, now in “' + to + '”'; }
+/** Chèn vào đích trước, đếm lại thấy đủ rồi mới gỡ khỏi nguồn. Mỗi playlist một bước nhật ký: Ctrl+Z lần đầu trả bài về nguồn, lần hai mới bỏ ở đích, nên không lúc nào mất bài. */
+function ctSend(items, id, cut) {
+    if (cut && !cut.ok()) { HS.say('The playlist changed, so nothing was done'); return; }
+    const fresh = !id; let p = -1;
+    if (fresh) {
+        let s = ''; try { s = utils.InputBox(window.ID, 'Playlist name', 'New playlist', 'New playlist', true).trim(); } catch (e) { return; }
+        if (!s) return; p = plman.CreatePlaylist(plman.PlaylistCount, s); id = HS.plId(p);
+    } else { p = plman.FindByGUID(id); if (p < 0 || !ctTakes(p)) { HS.say('That playlist is locked or no longer exists'); return; } plman.UndoBackup(p); }
+    const n = plman.PlaylistItemCount(p), name = plman.GetPlaylistName(p); plman.InsertPlaylistItems(p, n, items, false);
+    const got = plman.PlaylistItemCount(p) - n; if (fresh) HS.note({ k: 'create', id }, 'Created playlist “' + name + '” with ' + HS.tracks(got)); else if (got > 0) HS.noteItems(p, 'Added ' + HS.tracks(got) + ' to “' + name + '”');
+    if (got < items.Count) { HS.say('Not every track could be added to “' + name + '”'); return; }
+    const k = CT_SENT.indexOf(id); if (k >= 0) CT_SENT.splice(k, 1); CT_SENT.unshift(id); CT_SENT.length = Math.min(CT_SENT.length, 5);
+    if (cut) { if (cut.ok()) cut.run(name); else HS.say('Added to “' + name + '”, but nothing was removed: the playlist changed'); }
+}
 
 function ctLibrarySettings() { if (!fb.RunMainMenuCommand('Library/Configure')) fb.ShowPreferences(); }
 
@@ -180,7 +201,7 @@ function ctCover(cache, key, handleFn, mayLoad) {
 function ctDrawCover(gr, img, x, y, size, radius) {
     if (img) gr.DrawImage(img, x, y, size, size, 0, 0, img.Width, img.Height, 0, 255);
     else if (img === null) HS.drawNoCover(gr, x, y, size, radius);
-    else roundRect(gr, x, y, size, size, radius, T.raised);   // đang tải: ô trơn, chưa vội hiện nốt nhạc
+    else roundRect(gr, x, y, size - 1, size - 1, radius, HS.bg.on ? RGBA(255, 255, 255, 16) : T.raised);   // bia da bo goc cung hut 1 px; đang tải: ô trơn, chưa vội hiện nốt nhạc
 }
 /** Bài đầu, bài thứ hai và bài giữa của album: thử lần lượt cho tới khi có bìa. Nghệ sĩ (có from): hết album tiêu biểu thì tới các album khác. */
 function ctLeads(a) { if (a.from) return [].concat(...a.from.map(ctLeads)); const x = a.idx, n = x.length; return Array.from(new Set([0, 1, n >> 1])).filter(i => i < n).map(i => a.src[x[i]]); }
@@ -194,12 +215,12 @@ function ctGlow(gr, x, y, w, h) { if (h > 2 && !HS.bg.on) { gr.FillGradRect(x, y
 /** Trạng thái trống ở giữa vùng nội dung. Trả về hộp nút (toạ độ panel) hoặc null. */
 function ctEmpty(gr, box, glyph, title, body, button, hot) {
     const w = Math.min(S(420), box.w - 2 * CT.M), x = box.x + Math.round((box.w - w) / 2);
-    const rest = S(40) + S(60) + (button ? S(20) + S(40) : 0), pic = box.h >= rest + S(64) + S(32), total = rest + (pic ? S(64) : 0);      // khung thấp thì bỏ hình, chữ và nút vẫn nằm gọn trong thẻ
+    const lines = Math.min(3, Math.max(1, (gr.EstimateLineWrap(body, TYPE.body(), Math.max(1, w)) || []).length >> 1)), bh = lines < 3 ? S(4) + lines * S(20) : S(60), rest = S(40) + bh + (button ? S(20) + S(40) : 0), pic = box.h >= rest + S(64) + S(32), total = rest + (pic ? S(64) : 0);      // khung thấp thì bỏ hình, chữ và nút vẫn nằm gọn trong thẻ
     let y = box.y + Math.max(S(12), Math.round((box.h - total) * 0.42));
     if (w <= 0) return null;
     if (pic) { if (glyph === ICON.heart) HS.heart(gr, true, 44, 0, x, y, w, S(48)); else icon(gr, glyph, 40, ctDim(T.base, true), x, y, w, S(48)); y += S(64); }
     text(gr, title, ctTextWidth(title, TYPE.title()) <= w ? TYPE.title() : TYPE.section(), T.text, x, y, w, S(32), DT.C); y += S(40);
-    text(gr, body, TYPE.body(), ctDim(T.base), x, y, w, S(60), DT.WRAP | 1); y += S(80);
+    text(gr, body, TYPE.body(), ctDim(T.base), x, y, w, S(60), DT.WRAP | 1); y += bh + S(20);
     if (!button) return null;
     const bw = ctTextWidth(button, TYPE.bodyBold()) + S(40);
     const b = { x: box.x + Math.round((box.w - bw) / 2), y, w: bw, h: S(40) };
@@ -284,7 +305,7 @@ class CtView extends Component {
 class CtTrackList extends CtView {
     constructor(host, kind) {
         super(host);
-        this.kind = kind; this.d = this.blank(); this.rows = null; this.scrollBefore = 0;
+        this.kind = kind; this.d = this.blank(); this.rows = null; this.scrollBefore = 0; this.spots = new Map();      // spots: GUID playlist -> cho dang cuon, chi nho trong phien nay
         this.glow = 0; this.glowOn = -1;
         this.playing = -1; this.follow = -1;                 // follow: bài phát gần nhất, để biết có nên cuộn theo
         this.sel = new Set(); this.focusI = -1; this.anchor = -1; this.ownFocus = -1;
@@ -349,7 +370,7 @@ class CtTrackList extends CtView {
         if (this.isPl) {
             d.pl = plman.ActivePlaylist;
             if (d.pl < 0 || d.pl >= plman.PlaylistCount) { d.pl = -1; return d; }
-            d.list = plman.GetPlaylistItems(d.pl); d.name = plman.GetPlaylistName(d.pl);
+            d.list = plman.GetPlaylistItems(d.pl); d.name = plman.GetPlaylistName(d.pl); d.id = HS.plId(d.pl);
         } else if (this.kind === 'folder') {
             d.folder = HS.nav.folder || '';
             d.list = this.host.tree.under(d.folder); d.name = d.folder ? ctFolderName(d.folder) : 'All music';
@@ -379,18 +400,25 @@ class CtTrackList extends CtView {
     reload(fresh) {
         if (this.timer) { clearTimeout(this.timer); this.timer = 0; }
         this.dirty = false;
-        const had = this.d.n; this.d = this.read();
+        const had = this.d.n, old = this.d; this.d = this.read(); let spot = 0;
+        if (this.isPl && old.id !== this.d.id) { fresh = true; this.keepSpot(old); spot = this.spots.get(this.d.id) || 0; }     // xoa playlist phia tren: chi so doi, GUID thi khong
         if (!this.isPl && had !== this.d.n) this.sel.clear();
         if (fresh) {
-            if (this.host.cur === this) this.host.fold.soon(); this.scroll.to(0, true); this.scrollBefore = 0; this.heroImg = undefined;
+            if (this.host.cur === this) this.host.fold.soon(); this.scroll.to(0, true); this.scrollBefore = spot; this.heroImg = undefined;
             this.sel.clear(); this.anchor = this.focusI = this.follow = -1;
         }
         if (this.anchor >= this.d.n) this.anchor = -1;
         this.playing = this.locate(); this.follow = this.playing;
         this.zone = this.press = null;
         this.dress(); this.filter(); this.layout();
+        if (spot && !this.query) this.scroll.to(spot, true);
         if (this.isAr && this.host.cur === this.host.artistGrid) { this.host.artistGrid.load(); return; }
         this.rehover(true); this.repaint();
+    }
+    /** Nho cho dang cuon cua playlist vua roi di. "Now playing album" thay ruot moi lan mo nen khong nho. */
+    keepSpot(d) {
+        const M = this.spots, y = this.query ? this.scrollBefore : this.scroll.target; if (!d.id) return;
+        M.delete(d.id); if (y > 0 && d.n && d.name !== CT.PL_NAME) M.set(d.id, y); if (M.size > 60) M.delete(M.keys().next().value);
     }
     later(ms) {
         this.dirty = true;
@@ -452,13 +480,13 @@ class CtTrackList extends CtView {
     /** Giu nguyen dong dang nam sat tren cung. */
     rescale(f) {
         const top = this.scroll.offset + this.barH - this.heroH, r = this.barH && top > 0 ? this.rowAt(top) : -1, part = r >= 0 ? top - this.tops[r] : 0;
-        super.rescale(f); this.scrollBefore *= f; this.arrange(); this.zone = this.press = this.held = null; if (this.w <= 0) return;
+        super.rescale(f); this.scrollBefore *= f; this.spots.forEach((y, k) => this.spots.set(k, Math.round(y * f))); this.arrange(); this.zone = this.press = this.held = null; if (this.w <= 0) return;
         this.layout(); if (r >= 0) this.scroll.to(this.heroH - this.barH + this.tops[r] + Math.round(part * f), true);
     }
     regroup() {
         const off = this.scroll.offset, pinned = off > this.heroH - this.barH, r = pinned ? this.rowAt(off + this.barH - this.heroH) : -1;
         const was = r >= 0 ? this.tops[r] : 0;
-        this.arrange(); this.zone = this.press = null; this.layout();
+        this.arrange(); this.zone = this.press = null; this.spots.clear(); this.layout();
         this.scroll.to(r >= 0 ? off + this.tops[r] - was : off, true);
         this.rehover(true); this.repaint();
     }
@@ -524,7 +552,7 @@ class CtTrackList extends CtView {
         this.bar.nameW = (this.ret ? this.ret.x - S(12) : this.w - CT.M) - this.bar.name; this.bar.font = ctTextWidth(this.d.name, TYPE.title()) <= this.bar.nameW ? TYPE.title : TYPE.section;
         const slim = this.w < S(440), idx = slim ? CT.INSET + S(4) : CT.M + S(8), idxW = slim ? S(26) : S(30), cover = idx + idxW + S(8), title = this.isAl ? cover + S(4) : cover + CT.THUMB + S(slim ? 10 : 14);
         const right = this.w - (slim ? CT.INSET + S(10) : CT.M + S(12)), len = S(slim ? 44 : 76), fav = S(slim ? 28 : 32), avail = right - len - fav - title;
-        const albW = this.loose && this.w >= S(680) ? Math.round(avail * 0.4) : 0;
+        const albW = this.loose && !this.grouped && this.w >= S(680) ? Math.round(avail * 0.4) : 0;
         // Số bài, loa, nút phát và dấu # cùng canh giữa một trục, giữa mép dải màu và bìa
         const two = ctTextWidth('00', TYPE.meta());      // số một và hai chữ số: thẳng cột hàng đơn vị mà vẫn nằm giữa trục
         this.col = { time: slim ? 'Time' : 'Duration', idx, idxW, no: idx + Math.round((idxW - two) / 2) - S(2), noW: two + S(2), cover, title, titleW: avail - albW - S(16), slimW: avail - S(16), alb: title + avail - albW, albW: albW - S(16), len: right - len, lenW: len, fav: right - len - fav + (slim ? 0 : S(8)), favW: fav };
@@ -652,7 +680,7 @@ class CtTrackList extends CtView {
         const yt = HS.yt.has && HS.yt.mine(this.coverKey(i)), opening = yt && HS.yt.now && HS.yt.now.key === this.coverKey(i), ym = yt ? S(HS.yt.MARK + 7) : 0;
         if (opening) HS.yt.ring(gr, x + c.len + c.lenW - S(20), y, S(20), h); else text(gr, d.len[i], TYPE.meta(), dim, x + c.len, y, c.lenW, h, DT.R);
         const loved = HS.fav.has(d.list[i]);
-        if (loved || hover) HS.heart(gr, loved, 15, this.zone && this.zone.t === 'fav' ? HS.RED : dim, x + c.fav, y, c.favW, h);
+        if (loved || hover) HS.heart(gr, loved, 15, this.zone && this.zone.t === 'fav' ? HS.RED : dim, x + c.fav, y, c.favW, h, loved && HS.fav.grow(d.list[i]));
         if (this.gi[r] >= 0) {
             // Bài trong nhóm: chỉ ghi nghệ sĩ khi khác với nghệ sĩ của cả nhóm.
             const other = d.art[i] && d.art[i] !== this.groups[this.gi[r]].artist ? d.art[i] : '';
@@ -665,10 +693,12 @@ class CtTrackList extends CtView {
         }
         const img = ctCover(this.host.thumbs, this.coverKey(i), () => this.handle(i), mayLoad);
         ctDrawCover(gr, img, x + c.cover, y + Math.round((CT.ROW - CT.THUMB) / 2), CT.THUMB, S(4));
-        if (d.art[i]) {
-            text(gr, d.title[i], tf, tc, x + c.title, y + S(7), c.titleW, S(22));
-            if (yt) HS.yt.mark(gr, dim, x + c.title, y + S(30), S(18)); text(gr, d.art[i], TYPE.small(), dim, x + c.title + ym, y + S(30), c.titleW - ym, S(18));
-        } else text(gr, d.title[i], tf, tc, x + c.title, y, c.titleW, CT.ROW);
+        // Gom theo album thi khong co cot Album: ten album (neu khac ten bai, ten nghe si) noi sau nghe si, bai duoc ca be ngang
+        const al = this.grouped && d.alb[i] !== d.title[i] && d.alb[i] !== d.art[i] ? d.alb[i] : '', by = d.art[i] && al ? d.art[i] + ', ' + al : d.art[i] || al, tw = d.alb[i] ? c.titleW : c.slimW;
+        if (by) {
+            text(gr, d.title[i], tf, tc, x + c.title, y + S(7), tw, S(22));
+            if (yt) HS.yt.mark(gr, dim, x + c.title, y + S(30), S(18)); text(gr, by, TYPE.small(), dim, x + c.title + ym, y + S(30), tw - ym, S(18));
+        } else text(gr, d.title[i], tf, tc, x + c.title, y, tw, CT.ROW);
         if (c.albW > 0) text(gr, d.alb[i], TYPE.small(), dim, x + c.alb, y, c.albW, CT.ROW);
     }
     paintGroup(gr, g, mayLoad, bg) {
@@ -700,8 +730,7 @@ class CtTrackList extends CtView {
         if (t) {
             const on = this.host.grouped, hot = !!this.zone && this.zone.t === 'toggle', w = S(26), h = S(14), k = S(10), sx = x + t.x + t.w - w - S(8), sy = y + Math.round((CT.HEAD - h) / 2);
             text(gr, t.label, f, hot ? T.text : dim, x + t.x + S(8), y, t.w - w - S(26), CT.HEAD, DT.R);
-            roundRect(gr, sx, sy, w, h, Math.floor(h / 2), on ? (hot ? T.text : T.sub) : T.active);
-            circle(gr, on ? sx + w - k - S(2) : sx + S(2), sy + S(2), k, on ? T.base : T.sub);
+            HS.drawSwitch(gr, sx, sy, w, h, k, on, hot);
         }
         gr.FillSolidRect(x + CT.M, y + CT.HEAD - 1, Math.max(1, this.w - 2 * CT.M), 1, T.line);
     }
@@ -721,7 +750,7 @@ class CtTrackList extends CtView {
         const img = face ? face.at(b.cov, S(8)) : ctCover(this.heroCache, this.heroKey(i), () => this.heroLeads(i), true);
         if (img !== undefined) this.heroImg = img;           // giữ bìa cũ tới khi bìa mới sẵn sàng
         HS.shadow(gr, x + b.cx, top + b.cy, b.cov, b.cov, S(8));
-        ctDrawCover(gr, this.heroImg, x + b.cx, top + b.cy, b.cov, S(8)); if (d.allHr) HS.hiResOn(gr, x + b.cx, top + b.cy, b.cov, 255, 0.18);
+        ctDrawCover(gr, this.heroImg, x + b.cx, top + b.cy, b.cov, S(8)); if (d.allHr && this.heroImg !== undefined) HS.hiResOn(gr, x + b.cx, top + b.cy, b.cov, 255, 0.18);
         if (this.isSub) {
             const k = b.back, c = hot === 'back' ? T.text : dim;
             if (hot === 'back') roundRect(gr, x + k.x, top + k.y, k.w, k.h, Math.floor(k.h / 2), RGBA(255, 255, 255, 24));
@@ -743,7 +772,7 @@ class CtTrackList extends CtView {
         const b = this.ret; if (!b) return;
         const hot = !!this.zone && this.zone.t === 'return', x = this.x + b.x;
         roundRect(gr, x, y, b.w, b.h, Math.floor(b.h / 2), RGBA(255, 255, 255, this.isDown('return') ? 20 : hot ? 56 : 30));
-        icon(gr, ICON.back, 12, T.text, x + S(8), y, S(24), b.h);
+        icon(gr, ICON.playlist, 12, T.text, x + S(8), y, S(24), b.h);
         text(gr, b.label, TYPE.smallBold(), T.text, x + S(34), y, b.w - S(42), b.h);
     }
     /** Về playlist đang nghe (không nghe gì thì playlist đang mở) và cuộn tới bài đang phát. */
@@ -910,7 +939,7 @@ class CtTrackList extends CtView {
     }
     act(z) {
         if (z.t === 'play') { if (this.isSource) fb.PlayOrPause(); else this.play(0); }
-        else if (z.t === 'shuffle') this.play(Math.floor(Math.random() * this.d.n));
+        else if (z.t === 'shuffle') { if (plman.PlaybackOrder < 3) plman.PlaybackOrder = 4; this.play(Math.floor(Math.random() * this.d.n)); }      // tu 3 tro len da la xao san
         else if (z.t === 'back') this.goUp();
         else if (z.t === 'mode') this.host.setArtistMode(this.box.modes[z.i].key);
         else if (z.t === 'person') { const k = this.box.who[z.i].key; if (k !== this.d.who.pick) { this.d.who.pick = k; this.reload(true); } }
@@ -918,7 +947,7 @@ class CtTrackList extends CtView {
         else if (z.t === 'return') this.goBack();
         else if (z.t === 'cover' && this.face) HS.host.emit('viewface', this.face);
         else if (z.t === 'cover') HS.viewCover(this.handle(this.playing >= 0 ? this.playing : 0));
-        else if (z.t === 'fav') HS.fav.flip(this.handle(this.idxAt(z.row)));
+        else if (z.t === 'fav') HS.fav.flip(this.handle(this.idxAt(z.row)), () => this.repaintRow(z.row));
         else if (z.t === 'toggle') this.host.setGrouped(!this.host.grouped);
         else if (z.t === 'add' && this.query) HS.go('folder', { folder: '', query: this.query });
         else if (z.t === 'add') { if (this.isPl) fb.AddDirectory(); else ctLibrarySettings(); }
@@ -968,20 +997,35 @@ class CtTrackList extends CtView {
         for (let r = 0, n = this.count; r < n; r++) { const i = this.idxAt(r); if (this.isSel(i)) out.push(i); }
         return out;
     }
-    remove() {
+    remove(note) {
         if (!this.isPl || !ctAllows(this.d.pl, 'RemoveItems')) return;
         const s = this.visibleSelection(), pl = this.d.pl; if (!s.length) return;
         if (this.rows) this.select(s, false);
         plman.UndoBackup(pl); plman.RemovePlaylistSelection(pl);
-        HS.noteItems(pl, 'Removed ' + HS.tracks(s.length) + ' from “' + this.d.name + '”');
+        HS.noteItems(pl, note || 'Removed ' + HS.tracks(s.length) + ' from “' + this.d.name + '”');
         const left = plman.PlaylistItemCount(pl);
         if (left) this.setFocusItem(Math.min(s[0], left - 1));
         this.later(50);
+    }
+    /** Ctrl+C, Ctrl+X, Ctrl+V qua bộ nhớ tạm của foobar2000 (dán được cả file từ Explorer). Dán ngay sau bài chọn cuối cùng; không chọn gì hoặc đang lọc thì vào cuối. */
+    clip(vk) {
+        const pl = this.d.pl, s = this.visibleSelection(), name = this.d.name, lock = () => HS.say('This playlist is locked'); if (pl < 0) return;
+        if (vk === 0x56) {
+            if (!ctAllows(pl, 'AddItems') || ctAuto(pl)) { lock(); return; }
+            const l = fb.CheckClipboardContents() ? fb.GetClipboardContents(window.ID) : null, c = l ? l.Count : 0; if (!c) return;
+            const n = plman.PlaylistItemCount(pl), at = s.length && !this.rows ? Math.min(n, s[s.length - 1] + 1) : n;
+            plman.UndoBackup(pl); plman.ClearPlaylistSelection(pl); plman.InsertPlaylistItems(pl, at, l, true); HS.noteItems(pl, 'Pasted ' + HS.tracks(c) + ' into “' + name + '”');
+            this.setFocusItem(at); this.anchor = at; this.later(50); setTimeout(() => { if (!this.shown || plman.ActivePlaylist !== pl) return; this.flush(); this.ensure(this.rowOf(at)); }, 80); return;
+        }
+        const cut = vk === 0x58; if (!s.length) return; if (cut && (!ctAllows(pl, 'RemoveItems') || ctAuto(pl))) { lock(); return; }
+        const l = fb.CreateHandleList(); s.forEach(i => l.Add(this.handle(i)));
+        if (!fb.CopyHandleListToClipboard(l)) HS.say('The tracks could not be copied'); else if (cut) this.remove('Cut ' + HS.tracks(s.length) + ' from “' + name + '”'); else HS.say('Copied ' + HS.tracks(s.length));
     }
     keyDown(vk) {
         this.flush();
         const ctrl = utils.IsKeyPressed(0x11), shift = utils.IsKeyPressed(0x10), n = this.count;
         if (vk === 0x08 && this.isSub) { this.goUp(); return; }
+        if (ctrl && !shift && this.isPl && (vk === 0x43 || vk === 0x58 || vk === 0x56)) { if (HS.keys.heldKey !== vk) { HS.keys.hold(vk); this.clip(vk); } return; }      // giu phim khong dan lap lai
         if (!n) return;
         if (ctrl && vk === 0x41) { this.select(this.range(0, n - 1), false); return; }
         if (vk === 0x2E) { this.remove(); return; }
@@ -1016,11 +1060,12 @@ class CtTrackList extends CtView {
                 ['Play', same(() => this.play(i)), true, 'Enter'],
                 ['Add to queue', () => { const p = at(); if (p >= 0) s.forEach(k => plman.AddPlaylistItemToPlaybackQueue(p, k)); else for (let j = 0; j < items.Count; j++) plman.AddItemToPlaybackQueue(items[j]); }],
                 ['Play next from here', () => { const p = plman.FindByGUID(id), l = p < 0 ? null : plman.GetPlaylistItems(p); if (l && i < l.Count && l[i].Compare(h)) HS.queueFrom(l, i, p); else HS.host.emit('toast', { text: 'The playlist changed, so nothing was done' }); }],
-                ['Remove from playlist', same(() => { this.select(s, false); this.remove(); }), ctAllows(pl, 'RemoveItems'), 'Del'],
+                ['Remove from playlist', same(() => { this.select(s, false); this.remove(); }), ctAllows(pl, 'RemoveItems'), 'Del']
+            ].concat(ctSendMenu(items, pl, ctAllows(pl, 'RemoveItems') && !ctAuto(pl) ? { ok: () => at() >= 0 && at() === this.d.pl && ctAllows(at(), 'RemoveItems'), run: to => { this.select(s, false); this.remove(ctMoved(s.length, this.d.name, to)); } } : null), [
                 openAlbum, openArtist, ['Find another cover', () => HS.host.emit('pick', h)]
-            ], items, m => m.InitContextPlaylist());
+            ]), items, m => m.InitContextPlaylist());
         } else {
-            ctMenu(x, y, [['Play', () => { if (i < this.d.n && this.handle(i).Compare(h)) this.play(i); }, true, 'Enter']].concat(ctQueueAndAppend(items, ['Play next from here', () => HS.queueFrom(list, i, -1)]), this.isAl ? [openArtist] : this.isAr ? [openAlbum] : [openAlbum, openArtist], [['Find another cover', () => HS.host.emit('pick', h)]]), items, m => m.InitContext(items));
+            ctMenu(x, y, [['Play', () => { if (i < this.d.n && this.handle(i).Compare(h)) this.play(i); }, true, 'Enter']].concat(ctQueueAndAppend(items, ['Play next from here', () => HS.queueFrom(list, i, -1)]), ctSendMenu(items, -1), this.isAl ? [openArtist] : this.isAr ? [openAlbum] : [openAlbum, openArtist], [['Find another cover', () => HS.host.emit('pick', h)]]), items, m => m.InitContext(items));
         }
     }
 
@@ -1046,7 +1091,7 @@ class CtTrackList extends CtView {
 
 // ---------- Danh mục album (gom theo thư mục) ----------
 class CtAlbumIndex {
-    constructor(onDone) { this.onDone = onDone; this.albums = []; this.state = 'none'; this.dirty = true; this.ticket = 0; }
+    constructor(onDone) { this.onDone = onDone; this.albums = []; this.state = 'none'; this.dirty = true; this.ticket = 0; this.shuffle(); }
     ensure() { if (this.state !== 'building' && (this.dirty || !this.albums.length)) this.build(); }
     /** Chia nhịp để giao diện không khựng; danh mục cũ vẫn dùng được tới khi bản mới xong. */
     build() {
@@ -1116,9 +1161,17 @@ class CtAlbumIndex {
         out.OrderByFormat(CT_TF.order, 1);
         a.items = out; return out;
     }
+    /** Năm của từng album, chỉ đọc khi cần: bài đầu có ghi năm là đủ. */
+    years() {
+        const l = this.albums.filter(a => a.year === undefined), one = fb.CreateHandleList(); if (!l.length) return; l.forEach(a => one.Add(a.src[a.idx[0]]));
+        CT_TF.year.EvalWithMetadbs(one).forEach((y, i) => { const a = l[i]; for (let k = 1; !y && k < a.idx.length; k++) y = CT_TF.year.EvalWithMetadb(a.src[a.idx[k]]); a.year = /^\d{4}$/.test(y) ? y : ''; });
+    }
+    shuffle() { this.seed = Math.floor(Math.random() * 0x7fffffff); }
     sorted(mode) {
         const s = (x, y) => (x < y ? -1 : x > y ? 1 : 0), byName = (p, q) => s(p.sortName, q.sortName) || s(p.key, q.key);
-        const cmp = mode === 'name' ? byName : mode === 'artist' ? (p, q) => s(p.sortArtist, q.sortArtist) || byName(p, q) : (p, q) => s(q.added, p.added) || byName(p, q);
+        if (mode === 'year') this.years();
+        if (mode === 'random') { const w = new Map(this.albums.map(a => { let h = this.seed; for (let i = 0; i < a.key.length; i++) h = Math.imul(h ^ a.key.charCodeAt(i), 16777619); return [a, Math.imul(h ^ (h >>> 15), 2246822519) >>> 0]; })); return this.albums.slice().sort((p, q) => w.get(p) - w.get(q) || byName(p, q)); }      // cùng hạt giống thì cùng thứ tự: thư viện đổi cũng không xáo lại
+        const cmp = mode === 'year' ? (p, q) => s(q.year, p.year) || byName(p, q) : mode === 'name' ? byName : mode === 'artist' ? (p, q) => s(p.sortArtist, q.sortArtist) || byName(p, q) : (p, q) => s(q.added, p.added) || byName(p, q);
         return this.albums.slice().sort(cmp);
     }
 }
@@ -1163,7 +1216,7 @@ class CtAlbumGrid extends CtView {
     rad(s) { return S(8); }
     get align() { return DT.L; }
     headTall(own) { return own ? S(180) : S(144); }
-    sub(a) { return a.artist || HS.tracks(a.count); }
+    sub(a) { return this.sort === 'year' && a.year ? a.year + (a.artist ? ', ' + a.artist : '') : a.artist || HS.tracks(a.count); }
     headZone(px, py) { const i = this.query ? -1 : this.pills.findIndex(b => inBox(b, px, py)); return i < 0 ? null : { t: 'sort', i }; }
     show(nav) {
         this.host.index.ensure();
@@ -1259,7 +1312,7 @@ class CtAlbumGrid extends CtView {
         const pk = a.pic || a.key; let img = ctCover(this.covers, pk, () => ctLeads(a), mayLoad);
         if (img === undefined && this.old) img = this.old.map.get(pk);
         ctDrawCover(gr, img, b.x, b.y, s, this.rad(s));
-        if (a.hires) HS.hiResOn(gr, b.x, b.y, s, hover ? Math.round(255 * Math.pow(1 - Math.min(1, Math.max(0, this.rise)), 3)) : 255, 0.2);      // nút phát hiện ở cùng góc: logo nhường chỗ
+        if (a.hires && img !== undefined) HS.hiResOn(gr, b.x, b.y, s, hover ? Math.round(255 * Math.pow(1 - Math.min(1, Math.max(0, this.rise)), 3)) : 255, 0.2);      // nút phát hiện ở cùng góc: logo nhường chỗ
         text(gr, a.name, TYPE.name(), playing ? ctAccentOn(T.base) : T.text, b.x, b.y + s + S(10), s, S(22), this.align);
         text(gr, this.sub(a), TYPE.small(), ctDim(T.base), b.x, b.y + s + S(32), s, S(18), this.align);
         if (!hover || this.rise <= 0) return;
@@ -1326,7 +1379,7 @@ class CtAlbumGrid extends CtView {
     act(z) {
         if (z.t === 'cfg') ctLibrarySettings();
         else if (z.t === 'sort') {
-            const k = this.SORTS[z.i][0]; if (k === this.sort) return;
+            const k = this.SORTS[z.i][0]; if (k === 'random') this.host.index.shuffle(); else if (k === this.sort) return;
             this.sort = k; window.SetProperty(this.PROP, k);
             this.all = this.source(); this.filter(); this.repaint();
         } else if (z.t === 'card') this.open(this.cards[z.i]);
@@ -1372,6 +1425,7 @@ class CtArtistGrid extends CtAlbumGrid {
 /** Album của một nghệ sĩ, xem dạng lưới như trang Albums. Phần đầu trang (bìa, tên, các nút) là của danh sách bài host.artist. */
 class CtArtistAlbums extends CtAlbumGrid {
     get hero() { return this.host.artist; }
+    measure() { this.pillW = []; }      // trang nghệ sĩ không có hàng nút sắp xếp
     get heroH() { return this.query ? 0 : this.hero.heroH; }
     headTall() { return this.hero.heroH + S(20); }
     source() {
@@ -1437,6 +1491,9 @@ class Content extends Component {
     /** Đưa đúng màn hình theo HS.nav lên. */
     sync() {
         const n = HS.nav, v = n.view === 'stats' && this.stats && !(n.query && !(this.find && FindPop.fits())) ? this.stats : n.view === 'stats' ? this.grid : n.view === 'album' && n.album ? this.album : n.view === 'albums' || n.view === 'album' ? this.grid : n.view === 'folder' ? this.folder : n.view === 'artist' && n.artist ? (this.artistMode === 'grid' ? this.artistGrid : this.artist) : n.view === 'artist' || n.view === 'artists' ? this.artists : this.playlist;
+        // Dang go trong khung tim thi man hinh van la no: khong tan hinh, chi luc khung do mo ra hay dong lai
+        const at = v === this.album ? n.album : v === this.artist || v === this.artistGrid ? n.artist : v === this.folder ? n.folder || '' : null, was = this.at; this.at = at;
+        if (this.cur && (v !== this.cur || at !== was || (this.find && this.find.wants(n.query) !== this.find.on))) HS.cross();
         if (v !== this.cur) {
             if (this.cur) { this.cur.leave(); this.cur.press = null; if (this.cur === this.artistGrid || (this.stats && this.cur === this.stats)) this.cur.free(); else if (this.cur === this.grid || this.cur === this.artists) this.freeLater(this.cur); }
             this.cur = v; this.fold.soon(); v.setBounds(this.x, this.y, this.w, this.h); if (v.covers === null && v.w > 0) v.layout();
@@ -1491,15 +1548,20 @@ class Content extends Component {
         const L = this.playlist, here = this.cur === L;
         let pl = plman.ActivePlaylist;
         if (pl >= 0 && !HS.canAdd(pl)) { a.Effect = 0; a.Text = 'This playlist is locked'; return; }
+        if (pl >= 0 && pl === HS.dragWhole && HS.dragMine()) { a.Effect = 0; a.Text = 'Already in this playlist'; return; }       // tha chinh no vao no: chi nhan doi moi bai
         if (here) {
             L.flush();
             HS.edgeScroll(this.edge || (this.edge = {}), L.scroll, y, L.headY + CT.HEAD, this.y + this.h, S(44), S(44));
         }
         const slot = here ? L.slotAt(y) : -1, own = here && a.IsInternal && HS.dragPl === pl;
-        if (own && slot < 0) { a.Effect = 0; return; }
+        if (own && (slot < 0 || !ctAllows(pl, 'ReorderItems'))) { a.Effect = 0; return; }
         if (slot !== L.dropAt || !this.dropping) { L.dropAt = slot; this.dropping = true; this.repaint(); }
         if (!dropped) { HS.allowDrop(a, own ? 'Move here' : pl < 0 ? 'New playlist' : 'Add to “' + plman.GetPlaylistName(pl) + '”'); return; }
-        if (own) { plman.UndoBackup(pl); plman.MovePlaylistSelectionV2(pl, slot); HS.noteItems(pl, 'Reordered tracks in “' + plman.GetPlaylistName(pl) + '”'); a.Effect = 0; L.later(50); return; }
+        if (own) {
+            a.Effect = 0; const at = HS.dragAt || [], lo = at.reduce((m, i) => Math.min(m, i), 1e9), hi = at.reduce((m, i) => Math.max(m, i), -1);
+            if (at.length && hi - lo === at.length - 1 && slot >= lo && slot <= hi + 1) return;       // tha dung cho cu: khong co gi de hoan tac
+            plman.UndoBackup(pl); plman.MovePlaylistSelectionV2(pl, slot); HS.noteItems(pl, 'Reordered tracks in “' + plman.GetPlaylistName(pl) + '”'); L.later(50); return;
+        }
         const fresh = pl < 0;
         if (pl < 0) { pl = plman.CreatePlaylist(0, HS.dragName || 'New playlist'); plman.ActivePlaylist = pl; }
         HS.takeDrop(a, pl, slot < 0 ? plman.PlaylistItemCount(pl) : slot, true, fresh);
@@ -1512,6 +1574,7 @@ class Content extends Component {
     focus(on) { if (on && this.cur === this.playlist) plman.SetActivePlaylistContext(); }
     event(name, a, b, c) {
         if (HS.hist && (name === 'nav' || name === 'playlist_switch')) HS.hist.touch(); if (this.stats) this.stats.event(name, a);
+        if (name === 'playlist_switch' && this.w > 0 && this.cur === this.playlist && plman.ActivePlaylist !== this.playlist.d.pl) HS.cross();
         if (name === 'nav') { if (this.w > 0) this.sync(); return; }
         if (name === 'locate') { this.toPlaying(); return; }
         if (name === 'open') { const h = HS.now.handle; if (!h) return; if (a === 'artist') this.openArtist(HS.now.artist); else HS.go('album', { album: ctAlbumOf(h, HS.oneItem(h)), query: '' }); return; }

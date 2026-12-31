@@ -7,16 +7,15 @@ const COV = {
     owner: false,       // chi panel noi dung duoc tim va ghi danh muc
     on: !!window.GetProperty('HS.Tu tim bia', true), queue: [], busy: false, timer: 0, seen: new Set(),
     load() {
-        try { const s = utils.FileExists(COV.DIR + 'index.json') ? utils.ReadTextFile(COV.DIR + 'index.json', 65001) : ''; if (s) COV.map = JSON.parse(s.replace(/^\uFEFF/, '')); }
-        catch (e) { console.log('HS covers: ' + e); COV.map = {}; }
+        COV.map = HS.store.load(COV.DIR + 'index.json'); if (HS.store.seen[COV.DIR + 'index.json'].bad) COV.on = false;      // tim lai cung khong ghi nho duoc
     },
     /** Doi muc cua mot khoa, ghi lai va bao cac panel khac. */
     set(key, entry, quiet) {
         const old = COV.map[key]; COV.map[key] = entry;
-        utils.WriteTextFile(COV.DIR + 'index.json', JSON.stringify(COV.map), false);
+        const ok = HS.store.save(COV.DIR + 'index.json', COV.map);
         window.NotifyOthers('hs_cover', JSON.stringify([key, entry, !!quiet]));
         if (!quiet) HS.host.emit('cover', key);
-        if (old && old.f && old.f !== entry.f) setTimeout(() => { try { utils.RemovePath(COV.DIR + old.f); } catch (e) { } }, 8000);
+        if (ok && old && old.f && old.f !== entry.f) setTimeout(() => { try { utils.RemovePath(COV.DIR + old.f); } catch (e) { } }, 8000);
     },
     received(info) { const [k, e, quiet] = JSON.parse(info); COV.map[k] = e; if (!quiet) HS.host.emit('cover', k); },
     setAuto(on) { COV.on = on; window.SetProperty(COV.PROP, on); if (!on) COV.queue = []; else COV.seen.clear(); },
@@ -160,7 +159,7 @@ class CoverPicker extends Component {
     /** emb: vao thang buoc ghi bia vao file nhac. */
     open(h, emb) {
         if (!h) return;
-        if (HS.hist) HS.hist.touch(); this.h1 = h; this.key = HS.artKey(h); const n = this.n = COV.info(h), a = this.area; if (!(this.w > 0)) this.shot = HS.frost.take();
+        if (HS.hist) HS.hist.touch(); this.h1 = h; this.key = HS.artKey(h); const n = this.n = COV.info(h), a = this.area; if (!(this.w > 0)) { this.shot = HS.frost.take(); HS.cross(); }
         this.emb = null; this.setBounds(a.x, a.y, a.w, a.h); setFocusTo(this); if (emb && this.own()) this.embed(); else this.find(n.query, n);
     }
     /** Ten file anh nguoi dung da chon (hoac tu tim) cho album nay. */
@@ -187,7 +186,7 @@ class CoverPicker extends Component {
         if (m.pic) line(m.pic.img.Width + ' × ' + m.pic.img.Height + '. ' + (many ? 'Each file' : 'The file') + ' grows by about ' + (m.pic.size < 1048576 ? Math.max(1, Math.round(m.pic.size / 1024)) + ' KB.' : (m.pic.size / 1048576).toFixed(1) + ' MB.') + (m.files.wav ? ' WAV files are left out.' : ''), S(68), S(22), TYPE.small(), dim);
         line(m.had === 0 ? (many ? 'None of them has' : 'It does not have') + ' a front cover inside yet.' : (m.had > 0 && many ? m.had + ' of them already have a front cover inside. It' : m.had > 0 ? 'It already has a front cover inside. That one' : 'A front cover already inside') + ' will be replaced for good; Undo cannot bring it back.', S(94), S(62), TYPE.small(), m.had === 0 ? dim : RGB(255, 196, 120));
     }
-    close() { if (HS.hist) HS.hist.touch(); this.ticket++; this.h1 = this.emb = null; this.list = []; this.hotId = ''; this.shot = this.glass = null; this.glassAt = ''; this.setBounds(0, 0, 0, 0); window.SetCursor(32512); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); window.Repaint(); }
+    close() { if (HS.hist) HS.hist.touch(); HS.cross(); this.ticket++; this.h1 = this.emb = null; this.list = []; this.hotId = ''; this.shot = this.glass = null; this.glassAt = ''; this.setBounds(0, 0, 0, 0); window.SetCursor(32512); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); window.Repaint(); }
     /** n: lan tim dau, duoc phep tu rut gon tu khoa. */
     async find(q, n) {
         const t = ++this.ticket; this.emb = null; this.q = q; this.list = []; this.state = 'Searching…'; this.scroll.to(0, true); this.layout(); this.repaint();
@@ -208,8 +207,8 @@ class CoverPicker extends Component {
         try { utils.RemovePath(f); } catch (e) { }
     }
     async pick(c) {
-        const t = ++this.ticket, was = this.h1; this.state = 'Saving…'; this.list = []; this.layout(); this.repaint();
-        try { await COV.use(this.key, c); if (t === this.ticket) this.close(); const h = this.h1 || was; HS.host.emit('toast', { text: 'Cover changed for ' + (this.n.album || this.n.title), label: 'Save to music files', act: () => this.open(h, true) }); }
+        const t = ++this.ticket, h = this.h1, key = this.key, n = this.n; this.state = 'Saving…'; this.list = []; this.layout(); this.repaint();
+        try { await COV.use(key, c); if (t === this.ticket) this.close(); HS.host.emit('toast', { text: 'Cover changed for ' + (n.album || n.title), label: 'Save to music files', act: () => this.open(h, true) }); }
         catch (e) { console.log('HS covers: ' + e); if (t === this.ticket) { this.state = 'This picture could not be downloaded. Pick another one.'; this.repaint(); } }
     }
     /** Hang nut duoi cung, tu xuong dong khi hep; ghi lai chieu cao vao this.foot. */
@@ -300,20 +299,19 @@ class CoverPicker extends Component {
 /** Xem bia co lon trong khung giua: bia truoc, bia sau, dia, nghe si. Bam bat ky dau hoac Esc de dong. */
 const VIEW_ART = [[0, 'Front cover'], [1, 'Back cover'], [2, 'Disc'], [4, 'Artist']];
 class CoverView extends Component {
-    constructor() { super(); this.area = null; this.h1 = null; this.key = ''; this.list = []; this.idx = 0; this.ticket = 0; this.k = 1; this.hotId = ''; this.done = false; }
+    constructor() { super(); this.area = null; this.h1 = null; this.key = ''; this.list = []; this.idx = 0; this.ticket = 0; this.hotId = ''; this.done = false; }
     setArea(x, y, w, h) { this.area = { x, y, w, h }; if (this.h1) this.setBounds(x, y, w, h); }
     open(h) {
         const key = HS.artKey(h), a = this.area; if (this.h1 && key === this.key) { this.close(); return; }
-        if (HS.hist) HS.hist.touch(); this.h1 = h; this.key = key; this.list = []; this.idx = 0; this.done = false; this.hotId = '';
+        if (HS.hist) HS.hist.touch(); HS.cross(); this.h1 = h; this.key = key; this.list = []; this.idx = 0; this.done = false; this.hotId = '';
         this.title = TF.album.EvalWithMetadb(h) || TF.title.EvalWithMetadb(h); this.artist = TF.artist.EvalWithMetadb(h);
         this.setBounds(a.x, a.y, a.w, a.h); setFocusTo(this);
-        this.k = 0; HS.animate('view', dt => { this.k = Math.min(1, this.k + dt / 0.15); this.repaint(); return this.k < 1; });
         this.load(h, ++this.ticket); this.repaint();
     }
     /** Bia rieng cua playlist (PlaylistFace): mot anh da co san. */
     openFace(f) {
-        if (!f.base) return; const a = this.area; if (HS.hist) HS.hist.touch(); this.h1 = f; this.key = ''; this.list = [{ img: f.base, label: 'Playlist cover', bmp: null }]; this.idx = 0; this.done = true; this.hotId = ''; this.title = f.name; this.artist = '';
-        this.ticket++; this.setBounds(a.x, a.y, a.w, a.h); setFocusTo(this); this.k = 0; HS.animate('view', dt => { this.k = Math.min(1, this.k + dt / 0.15); this.repaint(); return this.k < 1; }); this.fit(); this.repaint();
+        if (!f.base) return; const a = this.area; if (HS.hist) HS.hist.touch(); HS.cross(); this.h1 = f; this.key = ''; this.list = [{ img: f.base, label: 'Playlist cover', bmp: null }]; this.idx = 0; this.done = true; this.hotId = ''; this.title = f.name; this.artist = '';
+        this.ticket++; this.setBounds(a.x, a.y, a.w, a.h); setFocusTo(this); this.fit(); this.repaint();
     }
     async load(h, t) {
         for (const [id, label] of VIEW_ART) {
@@ -322,7 +320,7 @@ class CoverView extends Component {
         }
         this.done = true; this.repaint();
     }
-    close() { if (HS.hist) HS.hist.touch(); this.ticket++; HS.stopAnim('view'); this.h1 = null; this.list = []; this.setBounds(0, 0, 0, 0); window.SetCursor(32512); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); window.Repaint(); }
+    close() { if (HS.hist) HS.hist.touch(); HS.cross(); this.ticket++; this.h1 = null; this.list = []; this.setBounds(0, 0, 0, 0); window.SetCursor(32512); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); window.Repaint(); }
     layout() {
         if (this.w <= 0) return;
         const side = this.w > S(560) ? S(72) : S(16), top = S(20), foot = S(76), d = S(40), my = this.y + Math.round((this.h - foot) / 2 - d / 2);
@@ -336,13 +334,13 @@ class CoverView extends Component {
         const f = Math.min(r.w / s.img.Width, r.h / s.img.Height), w = Math.max(1, Math.round(s.img.Width * f)), h = Math.max(1, Math.round(s.img.Height * f));
         s.bmp = s.img.Resize(w, h, 7); s.box = { x: r.x + Math.round((r.w - w) / 2), y: r.y + Math.round((r.h - h) / 2), w, h };
     }
-    go(d) { const n = this.list.length; if (n < 2) return; this.idx = (this.idx + d + n) % n; this.fit(); this.repaint(); }
+    go(d) { const n = this.list.length; if (n < 2) return; HS.cross(); this.idx = (this.idx + d + n) % n; this.fit(); this.repaint(); }
     paint(gr) {
-        gr.FillSolidRect(this.x, this.y, this.w, this.h, RGBA(8, 8, 9, Math.round(248 * this.k)));
+        gr.FillSolidRect(this.x, this.y, this.w, this.h, RGBA(8, 8, 9, 248));
         const s = this.list[this.idx], y = this.y + this.h - S(64);
         if (s && s.bmp) {
-            const b = s.box; if (this.k === 1) HS.shadow(gr, b.x, b.y, b.w, b.h, S(4));
-            gr.DrawImage(s.bmp, b.x, b.y, b.w, b.h, 0, 0, s.bmp.Width, s.bmp.Height, 0, Math.round(255 * this.k));
+            const b = s.box; HS.shadow(gr, b.x, b.y, b.w, b.h, S(4));
+            gr.DrawImage(s.bmp, b.x, b.y, b.w, b.h, 0, 0, s.bmp.Width, s.bmp.Height);
         } else text(gr, this.done ? 'No cover for this album yet' : 'Loading…', TYPE.body(), T.sub, this.x, this.y, this.w, this.h - S(76), DT.C);
         const w = this.w - S(32), x = this.x + S(16);
         text(gr, this.title + (this.artist ? ', ' + this.artist : ''), TYPE.name(), T.text, x, y, w, S(22), DT.C);

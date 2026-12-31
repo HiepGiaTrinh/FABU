@@ -6,24 +6,31 @@
  * Khong dung %play_count%: ban 64-bit khong kem thanh phan dem luot nghe nen truong do luon trong.
  */
 HS.plays = {
-    DIR: (fb.ProfilePath || '') + 'hiep-streaming\\plays\\', month: '', text: null, ready: false,
+    DIR: (fb.ProfilePath || '') + 'hiep-streaming\\plays\\', month: '', text: null, ready: false, late: [], miss: 0,        // late: [thang, dong] chua ghi duoc, cho luot sau; miss: so lan lien tiep khong doc duoc file
     two(n) { return (n < 10 ? '0' : '') + n; },
     id(d) { return d.getFullYear() + '-' + this.two(d.getMonth() + 1); },
     file(m) { return this.DIR + m + '.txt'; },
-    /** File co ma doc ra rong la file hong: nem loi, khong bao gio ghi de len. */
-    read(m) {
+    /** File co ma doc ra rong la file hong hay dang bi khoa: nem loi, khong ghi de len. strict (de ghi): ba lan lien tiep van the moi dung ban du phong. */
+    read(m, strict) {
         const f = this.file(m), b = f + '.bak', get = p => (utils.FileExists(p) ? utils.ReadTextFile(p, 65001).replace(/^\uFEFF/, '') : null), s = get(f);
-        if (s) return s; const k = get(b); if (k) return k; if (s === '' && utils.GetFileSize(f) > 3) throw new Error('cannot read ' + f); return '';
+        if (s) return s; const lost = s === '' && utils.GetFileSize(f) > 3; if (lost && strict && ++this.miss < 3) throw new Error('cannot read ' + f + ' now');
+        const k = get(b); if (k) return k; if (lost) throw new Error('cannot read ' + f); return '';
     },
     add(h, when) {
         try {
             const d = when || new Date(), m = this.id(d), tidy = s => String(s).replace(/[\t\r\n]+/g, ' ');
             if (!this.ready) { if (!utils.IsDirectory(this.DIR)) utils.CreateFolder(this.DIR); this.ready = true; }
-            if (m !== this.month || this.text === null) { this.month = m; this.text = null; this.text = this.read(m); if (this.text) utils.WriteTextFile(this.file(m) + '.bak', this.text, false); }      // ban du phong cua lan mo truoc
+            if (m !== this.month || this.text === null) { this.month = m; this.text = null; }
             const line = [m + '-' + this.two(d.getDate()) + ' ' + this.two(d.getHours()) + ':' + this.two(d.getMinutes()), Math.round(h.Length > 0 ? h.Length : 0), TF.artist.EvalWithMetadb(h), TF.album.EvalWithMetadb(h), TF.title.EvalWithMetadb(h), h.RawPath + '|' + h.SubSong].map(tidy).join('\t') + '\r\n';
-            if (utils.WriteTextFile(this.file(m), this.text + line, false) === false) throw new Error('cannot write ' + m);
-            this.text += line;
-        } catch (e) { this.text = null; console.log('HS plays: ' + e); }
+            this.late.push([m, line]); if (this.late.length > 500) this.late.shift();
+            if (this.text === null) {
+                let s = this.read(m, true); const b = this.file(m) + '.bak', k = utils.FileExists(b) ? utils.ReadTextFile(b, 65001).replace(/^\uFEFF/, '') : ''; this.miss = 0;
+                if (k.length > s.length) { if (k.startsWith(s)) s = k; } else if (s) utils.WriteTextFile(b, s, false); this.text = s;       // ban du phong cua lan mo truoc. Nhat ky chi dai ra: file ngan hon ban du phong la file bi cut, khong chep de len no
+            }
+            const all = this.text + this.late.filter(q => q[0] === m).map(q => q[1]).join('');
+            if (utils.WriteTextFile(this.file(m), all, false) === false) throw new Error('cannot write ' + m);
+            this.text = all; this.late = this.late.filter(q => q[0] !== m);
+        } catch (e) { console.log('HS plays: ' + e); }
     },
     /** Moi luot nghe da ghi, cu truoc: [{ at, sec, artist, album, title, file }]. */
     rows() {
@@ -164,9 +171,9 @@ class CtStats extends CtView {
 
     // ---------- Bo cuc (toa do tinh tu dau trang) ----------
     layout() {
-        const W = this.w - 2 * CT.M, M = CT.M, total = this.pillW.reduce((s, w) => s + w + S(8), -S(8)), own = W < total + S(400), d = this.d, G = ST.G; let px = own ? M : this.w - M - total, py = own ? S(126) : S(60);
+        const W = this.w - 2 * CT.M, M = CT.M, total = this.pillW.reduce((s, w) => s + w + S(8), -S(8)), own = W < total + S(400), d = this.d, G = ST.G; let px = own ? M : this.w - M - total, py = own ? S(126) : S(88);
         this.pills = this.pillW.map((w, i) => { if (own && px > M && px + w > this.w - M) { px = M; py += S(40); } const b = { t: 'pill', i, x: px, y: py, w, h: S(32) }; px += w + S(8); return b; });
-        this.sumW = own ? W : W - total - S(16); this.headH = own ? py + S(32) + S(20) : S(132); this.items = this.pills.slice(); this.cards = []; this.heads = []; this.clock = null;
+        this.sumW = own ? W : W - total - S(16); this.headH = own ? py + S(32) + S(20) : S(140); this.items = this.pills.slice(); this.cards = []; this.heads = []; this.clock = null;
         if (this.w <= 0) return; if (!d || !d.plays) { this.setScroll(0); return; }
         const wide = W >= S(720), A = wide ? Math.round((W - G) * 0.4) : W, B = wide ? W - G - A : W; let y = this.headH;
         const add = (t, i, x, yy, w, h) => { const b = { t, i, x, y: yy, w, h }; this.items.push(b); return b; }, card = (k, x, w, h) => { const b = { k, x, y, w, h }; this.cards.push(b); return b; };
@@ -242,11 +249,16 @@ class CtStats extends CtView {
     tint(o) { return o && this.host.tints.get(o.art) || { accent: T.accent, wash: T.wash }; }
     /** Mau nen cua mot the. */
     ground(k, d) { return k === 'time' ? T.accent : k === 'song' ? this.tint(d.songs[0]).wash : k === 'people' ? mix(T.base, this.tint(d.people[0]).wash, 0.72) : k === 'style' ? stHue(38) : mix(T.base, RGB(255, 255, 255), 0.05); }
+    /** [mau to the, nen de tinh mau chu]. Co hinh nen: the trong nhu cac dai mau khac, chu tinh theo cho nen sang nhat; the so phut van dac. */
+    face(k, d, hot) {
+        const c = hot ? ctLighter(this.ground(k, d)) : this.ground(k, d), top = HS.bg.top, on = HS.bg.topL > 0.11; if (!HS.bg.on || k === 'time') return [c, c];      // on: nen rat sang, the xam phai toi di chu khong sang them
+        return k === 'chart' || k === 'clock' ? (on ? [RGBA(0, 0, 0, 60), mix(top, RGB(0, 0, 0), 0.235)] : [RGBA(255, 255, 255, 18), mix(top, RGB(255, 255, 255), 0.07)]) : [withAlpha(c, 165), mix(top, c, 0.65)];
+    }
     paint(gr) {
         const off = this.scroll.offset, top = this.y - off, d = this.d, x = this.x + CT.M, W = this.w - 2 * CT.M, z = this.zone, is = b => !!z && z.t === b.t && z.i === b.i;
         ctGlow(gr, this.x, top, this.w, this.headH + S(120)); const dim = ctDim(mix(T.base, T.wash, 0.4)), low = ctDim(T.base);
         if (off < this.headH) {
-            text(gr, 'Your listening', TYPE.hero(), T.text, x, top + S(26), this.sumW, S(60)); text(gr, this.period(d), TYPE.meta(), dim, x, top + S(86), this.sumW, S(24));
+            text(gr, 'Your listening', TYPE.hero(), T.text, x, top + S(26), this.sumW, S(60)); text(gr, this.period(d), TYPE.meta(), dim, x, top + S(88), this.sumW, S(32));
             this.pills.forEach((b, i) => { const on = ST.RANGES[i][0] === this.range; roundRect(gr, this.x + b.x, top + b.y, b.w, b.h, Math.floor(b.h / 2), on ? T.text : RGBA(255, 255, 255, is(b) ? 48 : 26)); text(gr, ST.RANGES[i][1], TYPE.smallBold(), on ? T.rail : T.text, this.x + b.x, top + b.y, b.w, b.h, DT.C); });
         }
         if (!d || !d.plays) {
@@ -258,12 +270,12 @@ class CtStats extends CtView {
         const may = !this.scroll.dragging && Math.abs(this.scroll.target - this.scroll.pos) < this.h / 2, see = b => top + b.y < this.y + this.h && top + b.y + b.h > this.y;
         this.heads.forEach(q => { if (see({ y: q.y, h: S(32) })) text(gr, q.s, TYPE.title(), T.text, x, top + q.y, W, S(32)); });
         this.cards.forEach(b => {
-            if (!see(b)) return; const bx = this.x + b.x, by = top + b.y; let bg = this.ground(b.k, d); if (b.k === 'song' && z && z.t === 'top') bg = ctLighter(bg); roundRect(gr, bx, by, b.w, b.h, ST.R, bg);
+            if (!see(b)) return; const bx = this.x + b.x, by = top + b.y; const [fill, bg] = this.face(b.k, d, b.k === 'song' && !!z && z.t === 'top'); roundRect(gr, bx, by, b.w, b.h, ST.R, fill);
             if (b.k === 'time') this.paintTime(gr, d, b, bx, by, bg); else if (b.k === 'song') this.paintTop(gr, d, b, bx, by, bg, may); else if (b.k === 'people') this.paintLead(gr, d, b, bx, by, bg, may);
             else if (b.k === 'clock') this.paintClock(gr, d, b, bx, by, top, bg); else if (b.k === 'style') this.paintStyle(gr, b, bx, by, bg);
             else { text(gr, b.t, TYPE.section(), T.text, bx + ST.PAD, by + S(18), b.w - 2 * ST.PAD, S(24)); if (d.streak > 1) { const s = 'Longest streak: ' + d.streak + ' days'; if (ctTextWidth(b.t, TYPE.section()) + ctTextWidth(s, TYPE.small()) + S(20) < b.w - 2 * ST.PAD) text(gr, s, TYPE.small(), ctDim(bg), bx + ST.PAD, by + S(18), b.w - 2 * ST.PAD, S(24), DT.R); } }
         });
-        const flat = this.ground('chart'), folk = this.ground('people', d);
+        const flat = this.face('chart', d)[1], folk = this.face('people', d)[1];
         this.items.forEach(b => {
             if (b.t === 'pill' || b.t === 'top' || b.t === 'clock' || !see(b)) return; const hot = is(b), bx = this.x + b.x, by = top + b.y;
             if (b.t === 'play') { roundRect(gr, bx, by, b.w, b.h, Math.floor(b.h / 2), hot ? ctLighter(T.accent) : T.accent); icon(gr, ICON.play, 14, T.onAccent, bx + S(16), by, S(18), b.h); text(gr, 'Play top songs', TYPE.bodyBold(), T.onAccent, bx + S(38), by, b.w - S(44), b.h); }
@@ -306,7 +318,7 @@ class CtStats extends CtView {
     paintLead(gr, d, b, bx, by, bg, may) {
         const o = d.people[0], p = this.pic, hot = this.zone && this.zone.t === 'artist' && this.zone.i === 0, dim = ctDim(bg), t = this.tint(o), num = S(36), solo = b.one && b.lead === b.w; text(gr, 'Top artists', TYPE.section(), T.text, bx + ST.PAD, by + S(18), b.w - 2 * ST.PAD, S(24));
         const x = b.one ? bx + Math.round((b.lead - p) / 2) : bx + ST.PAD, h = p + S(12) + b.name.h + S(22), y = b.one ? by + S(48) + Math.max(0, Math.round((b.h - S(56) - h) / 2)) : by + S(58); if (hot) circle(gr, x - S(4), y - S(4), p + S(8), withAlpha(T.text, 60));
-        ctDrawCover(gr, this.cover(this.round, o, may), x, y, p, p >> 1); const nx = x + p - num + (b.one ? -S(2) : S(6)), ny = y + p - num; circle(gr, nx - S(3), ny - S(3), num + S(6), bg); circle(gr, nx, ny, num, t.accent); text(gr, '1', TYPE.section(), luminance(t.accent) > 0.3 ? RGB(10, 10, 11) : RGB(255, 255, 255), nx, ny, num, num, DT.C);
+        ctDrawCover(gr, this.cover(this.round, o, may), x, y, p, p >> 1); const nx = x + p - num + (b.one ? -S(2) : S(6)), ny = y + p - num; circle(gr, nx - S(3), ny - S(3), num + S(6), HS.bg.on ? mix(T.base, this.ground('people', d), 0.65) : bg); circle(gr, nx, ny, num, t.accent); text(gr, '1', TYPE.section(), luminance(t.accent) > 0.3 ? RGB(10, 10, 11) : RGB(255, 255, 255), nx, ny, num, num, DT.C);
         const say = stPlays(o.n) + (d.plays > o.n ? ', ' + Math.round(100 * o.n / d.plays) + '% of all' : '');
         if (b.one) { const w = b.lead - S(32), tx = bx + S(16); text(gr, o.name, b.name.f(), T.text, tx, y + p + S(12), w, b.name.h, b.name.a === DT.L ? DT.C : DT.WRAP | 1); text(gr, say, TYPE.small(), dim, tx, y + p + S(12) + b.name.h, w, S(20), DT.C); }
         else { const tx = x + p + S(16), w = bx + b.w - ST.PAD - tx, ty = y + Math.round((p - b.name.h - S(22)) / 2); text(gr, o.name, b.name.f(), T.text, tx, ty, w, b.name.h, b.name.a); text(gr, say, TYPE.small(), dim, tx, ty + b.name.h, w, S(20)); }

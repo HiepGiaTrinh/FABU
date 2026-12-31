@@ -73,7 +73,13 @@ DÙNG NHANH
 ----------
 - Nút ba gạch góc trên trái: cỡ chữ, font, hình nền, khung kính, đầu ra âm thanh, phím tắt.
 - Chuột phải vào visualizer: kiểu cột, chiều cao, tốc độ.
-- Chuột phải vào bài hát: Add to queue, Play next from here, tìm bìa khác.
+- Chuột phải vào bài hát: Add to queue, Play next from here, Add to playlist,
+  Move to playlist, tìm bìa khác.
+- Chuột phải vào playlist ở thanh bên: Sort by, Clean up (bỏ bài trùng, bỏ bài
+  đã mất file; chỉ gỡ khỏi playlist, không đụng tới file nhạc).
+- Ctrl+C / Ctrl+X / Ctrl+V: chép, cắt, dán bài giữa các playlist.
+- Hình nền nhỏ dạng hoa văn tự lặp lại cho nét. Tắt bật ở nút ba gạch >
+  Background > Repeat small picture.
 - Stats (cạnh Albums): bài, nghệ sĩ, album nghe nhiều. Số liệu tính từ lúc cài,
   lưu trong hồ sơ foobar (hiep-streaming\plays), không gửi đi đâu.
 - Ctrl+F: tìm bài, playlist đang mở trước rồi tới thư viện. Enter phát, Esc đóng.

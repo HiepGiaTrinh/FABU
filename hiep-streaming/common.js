@@ -71,10 +71,12 @@ HS.setUnit = function (k) { if (!(k > 0) || Math.abs(k - HS.unit) < 0.01) return
 /** Cac so do tinh san theo S(): ghi vao o, va tinh lai moi khi doi ty le. */
 HS.sizes = [];
 HS.sized = function (o, make) { const f = () => Object.assign(o, make()); f(); HS.sizes.push(f); return o; };
+/** Khung co dang hien khong. Thu nho cua so thi IsVisible van la true, phai hoi them cua so chinh. */
+HS.seen = () => window.IsVisible && !(fb.Window && fb.Window.IsMinimized);
 /** Doi ty le tai cho: tinh lai moi so do, font, bo cuc; hinh cu tan dan vao hinh moi trong 0.2 giay. */
 HS.rescale = function (unit, zoom, force) {
     const was = HS.scale, now = unit * zoom / 100, f = now / was, H = HS.host; if (!force && !(Math.abs(f - 1) > 0.001)) { HS.unit = unit; HS.zoom = zoom; return; }
-    const old = HS.snap(); HS.unit = unit; HS.zoom = zoom; HS.scale = now; HS.scaledAt = HS.clock();
+    const old = HS.calm ? null : HS.snap(); HS.unit = unit; HS.zoom = zoom; HS.scale = now; HS.scaledAt = HS.clock();
     Object.keys(fontCache).forEach(k => { delete fontCache[k]; }); LIFT.clear(); HS.sizes.forEach(g => g());
     HS.tip(''); HS.pan.stop(); H.captured = null; if (H.hot) { H.hot.leave(); H.hot = null; } H.mx = H.my = -1;
     H.items.forEach(c => { try { c.rescale(f); } catch (e) { console.log('HS scale: ' + e + '\n' + (e.stack || '')); } });
@@ -86,12 +88,23 @@ HS.rescale = function (unit, zoom, force) {
 };
 /** Hinh cu dat o dau khi khung doi co (0 trai/tren, 0.5 giua); khong keo gian, keo gian thi nut tron thanh bau duc. */
 HS.fadeAt = [0, 0];
-HS.fade = null; HS.scaledAt = -1e9; HS.locked = null;
+HS.fade = null; HS.scaledAt = HS.sizedAt = HS.crossAt = -1e9; HS.locked = null;
 /** Chup lai khung nhu dang hien; null neu khong hien hay khong chup duoc. */
 HS.snap = function () {
-    const w = window.Width, h = window.Height; if (!window.IsVisible || !(w > 0 && h > 0)) return null;
+    const w = window.Width, h = window.Height; if (!HS.seen() || !(w > 0 && h > 0)) return null;
     try { const im = GX.CreateImage(w, h), g = im.GetGraphics(); try { HS.draw(g); } finally { im.ReleaseGraphics(g); } return im; } catch (e) { console.log('HS snap: ' + e); return null; }
 };
+/**
+ * Man hinh hay khung phu sap doi trong mot buoc: goi NGAY TRUOC khi doi, hinh cu tan nhanh tren hinh moi (hinh moi da dung duoc ngay).
+ * Chi giu mot anh. Doi tiep trong 60 ms la cung mot cu bam (vua sang man hinh vua dong khung phu); doi lien tay thi sang thang.
+ * Vua mo foobar, keo cua so, doi co chu, dang keo nhac thi khong lam.
+ */
+HS.cross = function () {
+    const t = HS.clock(), gap = t - HS.crossAt; if (gap < 60) return; if (HS.fade || gap < 250) { HS.uncross(); HS.crossAt = t; return; }
+    if (HS.calm || HS.dragLive || t - Math.max(HS.scaledAt, HS.sizedAt) < 300) return; const im = HS.snap(); if (!im) return;
+    HS.crossAt = HS.clock(); const F = HS.fade = { im, a: 0.8, quick: true }; HS.tween('scale', HS.PACE.quick, e => { if (HS.fade !== F) return false; F.a = 0.8 * (1 - e); if (e === 1) HS.fade = null; window.Repaint(); });
+};
+HS.uncross = function () { if (HS.fade && HS.fade.quick) { HS.fade = null; HS.stopAnim('scale'); window.Repaint(); } };
 /** Doi px thiet ke -> px that. */
 function S(px) { return Math.round(px * HS.scale); }
 
@@ -161,7 +174,7 @@ const T = {
     wash: RGB(38, 52, 72)        // sac toi cua bia, dung lam dai gradient
 };
 HS.defaults = { accent: T.accent, wash: T.wash };
-const BASE = T.base, RAISED = T.raised;
+const BASE = T.base, RAISED = T.raised, SUB = T.sub;
 
 /** Cap mau { accent, wash } tu mot sac mau: nen toi vua phai, mau nhan luon doc duoc. */
 HS.huePair = function (h, s) {
@@ -326,6 +339,14 @@ HS.shadow = function (gr, x, y, w, h, r) {
     for (let i = 7; i > 0; i--) { const d = S(i * 2); roundRect(gr, x - d, y - d + S(6), w + 2 * d, h + 2 * d, r + d, RGBA(0, 0, 0, 13)); }
 };
 
+// ---------- Chu tren nen doi mau ----------
+const CT_INKS = new Map();
+function ctInk(key, make) { let c = CT_INKS.get(key); if (c === undefined) { if (CT_INKS.size > 600) CT_INKS.clear(); CT_INKS.set(key, c = make()); } return c; }
+/** Chu phu: mau chu pha ngay tu nen bg nen cung sac voi nen, luon du tuong phan. low: mo them mot bac (so thu tu, ten cot). */
+function ctDim(bg, low) { if (HS.bg.on && luminance(bg) < HS.bg.topL) bg = HS.bg.top; return ctInk(bg + (low ? 'l' : 'd'), () => { let k = low ? 0.4 : 0.3, c; do c = mix(T.text, bg, k); while (contrast(c, bg) < 5.2 && (k -= 0.04) > 0); return c; }); }
+/** Mau nhan dung lam chu tren nen bg: sang them toi khi doc ro. */
+function ctAccentOn(bg) { return ctInk(T.accent + 'a' + bg, () => { let k = 0, c = T.accent; while (contrast(c, bg) < 4.8 && (k += 0.08) < 1) c = mix(T.accent, RGB(255, 255, 255), k); return c; }); }
+
 // ---------- Hi-Res ----------
 /** Chat luong am thanh tu chuoi TF.quality. hires: '24/96' khi file tu 24 bit tro len, con lai la ''. */
 HS.quality = function (s) {
@@ -365,8 +386,12 @@ HS.hiResOn = function (gr, x, y, w, alpha, part) {
 };
 /** O thay the khi khong co bia. */
 HS.drawNoCover = function (gr, x, y, size, radius) {
-    roundRect(gr, x, y, size, size, radius, mix(T.raised, T.wash, 0.55));          // pha mau dang dung, khong de o xam chet
-    icon(gr, ICON.music, Math.max(10, Math.round(size / HS.scale * 0.34)), mix(T.raised, T.accent, 0.62), x, y, size, size);
+    const on = HS.bg.on; roundRect(gr, x, y, size - 1, size - 1, radius, on ? RGBA(255, 255, 255, 24) : mix(T.raised, T.wash, 0.55));          // pha mau dang dung, khong de o xam chet; co hinh nen: mot lop kinh
+    icon(gr, ICON.music, Math.max(10, Math.round(size / HS.scale * 0.34)), on ? withAlpha(mix(T.accent, T.text, 0.3), 170) : mix(T.raised, T.accent, 0.62), x, y, size, size);
+};
+/** Cong tac bat / tat; d: duong kinh nut tron. Menu va nut Group by album dung chung. */
+HS.drawSwitch = function (gr, x, y, w, h, d, on, hot) {
+    const e = (h - d) >> 1; roundRect(gr, x, y, w, h, h >> 1, on ? (hot ? mix(T.accent, RGB(255, 255, 255), 0.16) : T.accent) : RGBA(255, 255, 255, hot ? 70 : 46)); circle(gr, on ? x + w - d - e : x + e, y + e, d, on ? T.onAccent : T.text);
 };
 /** Trai tim do ve rieng: emoji cua Windows nga hong cam va nhoe o co nho. on: tim dac mau do; khong thi vien mau colour. */
 const HEART = new Map(), HEART_PATH = [[2, 8.5, 2, 12.28, 5.4, 15.36, 10.55, 20.03], [7.5, 3, 4.42, 3, 2, 5.42, 2, 8.5], [12, 5.09, 10.91, 3.81, 9.24, 3, 7.5, 3], [16.5, 3, 14.76, 3, 13.09, 3.81, 12, 5.09], [22, 8.5, 22, 5.42, 19.58, 3, 16.5, 3], [13.45, 20.04, 18.6, 15.36, 22, 12.28, 22, 8.5]];
@@ -385,10 +410,10 @@ function heartImage(n, on, colour) {
     if (on) m.FillPolygon(0xff000000, 0, heartPoints(n, 1)); else m.DrawPolygon(0xff000000, t, heartPoints(n, 1 + t / 2));
     mask.ReleaseGraphics(m); im.ApplyMask(mask); return im;
 }
-HS.heart = function (gr, on, px, colour, x, y, w, h) {
+HS.heart = function (gr, on, px, colour, x, y, w, h, grow) {
     const n = S(px) + 2, k = n + (on ? '' : '|' + colour); let im = HEART.get(k);
     if (!im) { if (HEART.size > 40) HEART.clear(); try { im = heartImage(n, on, colour); } catch (e) { console.log('HS heart: ' + e); icon(gr, on ? ICON.heartFull : ICON.heart, px, on ? HS.RED : colour, x, y, w, h); return; } HEART.set(k, im); }
-    gr.DrawImage(im, x + Math.round((w - n) / 2), y + Math.round((h - n) / 2), n, n, 0, 0, n, n);
+    const d = grow ? Math.round(n * grow) : n; gr.DrawImage(im, x + Math.round((w - d) / 2), y + Math.round((h - d) / 2), d, d, 0, 0, n, n);
 };
 /** Bia mac dinh cua Favorites, co n px: trai tim do nhu kinh mau, sang tu trong, tren nen do sam. */
 HS.heartTile = function (n) {
@@ -403,6 +428,27 @@ HS.heartTile = function (n) {
     g.SetSmoothingMode(0); im.ReleaseGraphics(g); return im;
 };
 
+/**
+ * Cac file JSON nho cua giao dien. Doc khong ra thi lay ban .bak; khong co nua thi ca lan mo nay KHONG ghi, de khong lay danh muc rong de len du lieu that.
+ * .bak chi chep tu noi dung da doc duoc, mot lan truoc lan ghi dau tien.
+ */
+HS.store = {
+    seen: {},       // file -> { old: noi dung da doc duoc, cho chep sang .bak } | { bad: true }
+    /** Tra ve null neu file co ma khong doc ra. */
+    read(f) { try { const s = utils.ReadTextFile(f, 65001).replace(/^\uFEFF/, ''), o = JSON.parse(s); return o && typeof o === 'object' ? { s, o } : null; } catch (e) { return null; } },
+    load(f) {
+        const q = this.seen[f] = {}; if (!utils.FileExists(f)) return {};
+        const m = this.read(f); if (m) { q.old = m.s; return m.o; }
+        const b = utils.FileExists(f + '.bak') ? this.read(f + '.bak') : null; if (b) { console.log('HS store: ' + f + ' is damaged, using the .bak copy'); return b.o; }
+        let n = 1; try { n = utils.GetFileSize(f); } catch (e) { } if (n > 0) { q.bad = true; console.log('HS store: cannot read ' + f + ', changes are not saved this time'); } return {};
+    },
+    /** false: chua ghi duoc. */
+    save(f, o) {
+        if (!this.seen[f]) this.load(f); const q = this.seen[f]; if (q.bad) return false;
+        try { if (q.old) { utils.WriteTextFile(f + '.bak', q.old, false); q.old = ''; } return utils.WriteTextFile(f, JSON.stringify(o), false) !== false; } catch (e) { console.log('HS store: ' + e); return false; }
+    }
+};
+
 /** Bia cua bai (id: 0 truoc, 1 sau, 2 dia, 4 nghe si) -> Promise<anh | null>. covers.js thay ham nay de dung bia nguoi dung chon. */
 HS.art = function (h, id) { return utils.GetAlbumArtAsyncV2(window.ID, h, id, false).then(r => (r && r.image) || null, () => null); };
 /**
@@ -411,6 +457,8 @@ HS.art = function (h, id) { return utils.GetAlbumArtAsyncV2(window.ID, h, id, fa
  */
 HS.thumb = {
     N: 360, DIR: (fb.ProfilePath || '') + 'hiep-streaming\\thumbs\\', ok: null,
+    /** O dia hay thu muc mang khong tra loi (dung ca giao dien vai giay moi lan hoi) -> luc duoc hoi lai. */
+    away: new Map(), root(p) { const m = /^(?:file:\/\/)?([a-z]:|\\\\[^\\]+\\[^\\]+)/i.exec(p || ''); return m ? m[1].toLowerCase() : ''; },
     /** File bia nguoi dung da chon cho bai, '' neu khong co. covers.js va look.js gan ham that. */
     own: () => '',
     ready() { if (this.ok === null) { try { if (!utils.FileExists(this.DIR)) utils.CreateFolder(this.DIR); this.ok = utils.FileExists(this.DIR); } catch (e) { this.ok = false; } } return this.ok; },
@@ -418,7 +466,8 @@ HS.thumb = {
     /** Duong dan ban nho cua bia bai h; '' neu khong biet chac nguon (bai tren mang, trong file nen). */
     async file(h) {
         let p = this.own(h); if (!p) { const r = await utils.GetAlbumArtAsyncV2(window.ID, h, 0, false, false, true); p = (r && r.path) || h.Path; }      // anh nhung: no_load khong bao duong dan, nguon la chinh file nhac
-        const t = p ? utils.GetLastModified(p) : 0, n = t ? utils.GetFileSize(p) : 0; return t && n ? this.DIR + this.hash(p.toLowerCase() + '|' + n + '|' + t) + '.jpg' : '';
+        const r = this.root(p), t0 = HS.clock(); if (this.away.get(r) > t0) return ''; let t = 0, n = 0; try { t = p ? utils.GetLastModified(p) : 0; n = t ? utils.GetFileSize(p) : 0; } catch (e) { }
+        if (r && !n && HS.clock() - t0 > 200) this.away.set(r, HS.clock() + 60000); return t && n ? this.DIR + this.hash(p.toLowerCase() + '|' + n + '|' + t) + '.jpg' : '';
     },
     /** Bia cua h de ve o co px: ban nho neu du net, khong thi bia goc. */
     async get(h, px) {
@@ -427,6 +476,17 @@ HS.thumb = {
         try { f = await this.file(h); if (f && utils.FileExists(f)) { const im = await GX.LoadImageAsyncV2(window.ID, f); if (im) return im; } } catch (e) { f = ''; }
         const img = await full(); if (!img || !f || Math.min(img.Width, img.Height) < this.N * 1.4) return img;
         const s = HS.shrink(img, this.N); try { s.SaveAs(f, 'image/jpeg'); } catch (e) { console.log('HS thumb: ' + e); } return s;
+    },
+    MAX: 1500, tidied: false,
+    /** Chi nhan file do get o tren tao ra, nam ngay trong thu muc bia nho; ten khac thi khong bao gio dung toi (RemovePath xoa ca thu muc). */
+    mine(f) { const D = this.DIR; return /^([a-z]:|\\\\).*\\hiep-streaming\\thumbs\\$/i.test(D) && f.slice(0, D.length).toLowerCase() === D.toLowerCase() && /^[0-9a-z]+-[0-9a-z]+\.jpg$/.test(f.slice(D.length)); },
+    /** Kho qua MAX ban thi bo bot ban cu nhat; mot lan moi lan mo, lam tung it mot de khong khung. Bia nao con can thi lan sau tu cat lai. */
+    tidy() {
+        if (this.tidied) return; this.tidied = true; let l = []; try { l = utils.Glob(this.DIR + '*.jpg').map(String).filter(f => this.mine(f)); } catch (e) { console.log('HS thumb: ' + e); }
+        const over = l.length - this.MAX; if (over <= 0) return; const old = []; let i = 0, n = 0;
+        const look = () => { for (const to = Math.min(l.length, i + 100); i < to; i++) { let t = 0; try { t = utils.GetLastModified(l[i]); } catch (e) { } if (t > 0) old.push([t, l[i]]); } if (i < l.length) { setTimeout(look, 30); return; } old.sort((a, b) => a[0] - b[0]); old.length = Math.min(old.length, over); drop(); };
+        const drop = () => { for (const to = Math.min(old.length, n + 10); n < to; n++) try { utils.RemovePath(old[n][1]); } catch (e) { } if (n < old.length) setTimeout(drop, 50); };
+        look();
     }
 };
 /** Cac bai cung khoa dung chung mot bia: cung thu muc va cung album; bai khong co the album thi rieng tung bai. */
@@ -517,6 +577,15 @@ HS.stepAnim = function (dt) {
     if (dt === undefined) dt = Math.min(0.05, Math.max(0, (t - A.last) / 1000));
     A.last = t;
     Array.from(A.list.keys()).forEach(k => { const f = A.list.get(k); let on = false; try { on = f && f(dt); } catch (e) { console.log('HS anim: ' + e); } if (!on && A.list.get(k) === f) HS.stopAnim(k); });
+};
+/** Ba do dai chung (giay): quick = nut va khung phu, list = danh sach, track = doi bai. Mot kieu di: nhanh luc dau, em luc cuoi. */
+HS.PACE = { quick: 0.14, list: 0.18, track: 0.35 };
+/** "Animation effects" cua Windows dang tat: moi buoc chuyen toi thang dich, chi cuon va visualizer van chay. Doc luc mo foobar; khong doc duoc thi coi nhu dang bat. */
+HS.calm = (() => { try { const b = Array.from(new ActiveXObject('WScript.Shell').RegRead('HKCU\\Control Panel\\Desktop\\UserPreferencesMask')); return b.length > 4 && !(b[4] & 2); } catch (e) { return false; } })();
+/** Goi fn(e) voi e di tu 0 toi 1, lan cuoi luon dung 1. fn tra ve false: bo giua chung. HS.calm: goi fn(1) ngay tai cho. */
+HS.tween = function (key, sec, fn) {
+    if (HS.calm) { HS.stopAnim(key); fn(1); return; } let k = 0;
+    HS.animate(key, dt => { k = Math.min(1, k + dt / sec); return fn(k < 1 ? 1 - Math.pow(1 - k, 3) : 1) !== false && k < 1; });
 };
 
 // ---------- Tieu de ----------
@@ -609,10 +678,10 @@ class Scroller {
         if (this.moving || this.pos === this.target) return;
         this.moving = true; this.vel = 0;
         HS.animate(this, dt => {
-            const w = this.stiff || 20, x = this.pos - this.target, e = Math.exp(-w * dt), n = (this.vel + w * x) * dt;
+            const w = this.stiff || 20, was = this.offset, x = this.pos - this.target, e = Math.exp(-w * dt), n = (this.vel + w * x) * dt;
             this.pos = this.target + (x + n) * e; this.vel = (this.vel - w * n) * e;
             if (Math.abs(this.pos - this.target) < 0.5 && Math.abs(this.vel) < 30) { this.pos = this.target; this.vel = 0; this.moving = false; }
-            this.owner.repaint();
+            if (this.offset !== was || !this.moving) this.owner.repaint();       // chua nhich du mot px thi hinh y nguyen; buoc cuoi luon ve: danh sach doi cuon xong moi nap bia
             return this.moving;
         });
         this.owner.repaint();
@@ -643,11 +712,11 @@ class Scroller {
     up() { if (!this.dragging) return false; this.dragging = false; this.owner.repaint(); return true; }
 }
 
-/** Tu khoa w co mo dau mot tu nao trong hay khong ("ha" khop "Ha Anh", khong khop "Thanh"). */
+/** Tu khoa w co mo dau mot tu nao trong hay khong ("ha" khop "Ha Anh", khong khop "Thanh"). Han, kana, Hangul viet lien khong co dau cach: khop o bat ky dau (0x1100-0x11ff la Hangul da tach); dau ngoac, dau cham tu 0x2000 cung la cho bat dau tu. */
 HS.hasWord = function (hay, w) {
     for (let i = hay.indexOf(w); i >= 0; i = hay.indexOf(w, i + 1)) {
         const c = i ? hay.charCodeAt(i - 1) : 0;
-        if (!((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c > 0xbf)) return true;
+        if (!((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || (c > 0xbf && c < 0x2000 && !(c >= 0x1100 && c < 0x1200)))) return true;
     }
     return false;
 };
@@ -686,6 +755,8 @@ function on_notify_data(name, info) {
     if (name === 'hs_view') { HS.host.emit('view', HS.ownHandle(info)); return; }
     if (name === 'hs_pick') { HS.host.emit('pick', HS.ownHandle(info)); return; }
     if (name === 'hs_autocover') { if (typeof COV !== 'undefined') COV.setAuto(!!info); return; }
+    if (name === 'hs_ytplay') { if (typeof YT !== 'undefined') YT.playRow(...JSON.parse(info)); return; }
+    if (name === 'hs_ytstop') { if (HS.yt.now) YT.cancel(); return; }
     if (name === 'hs_yt') { HS.yt.set(!!info); return; }
     if (name === 'hs_autodr') { HS.host.emit('autodr', info); return; }
     if (name.indexOf('hs_lyr') === 0) { if (HS.lyricsNote) HS.lyricsNote(name, info); return; }
@@ -721,6 +792,7 @@ function on_notify_data(name, info) {
     if (name === 'hs_scale') { HS.setUnit(+info); return; }
     if (name === 'hs_reload') { window.SetProperty(SCREENS.prop, +info); setTimeout(() => window.Reload(), 0); return; }
     if (name === 'hs_drag') { HS.dragName = String(info || ''); return; }
+    if (name === 'hs_dragwhole') { HS.dragWhole = +info; return; }
     if (name === 'hs_dragon') { if (HS.dragLive && !info) HS.dragOff = Date.now(); HS.dragLive = !!info; return; }
     if (name === 'hs_dragask') { if (HS.dragItems) { window.NotifyOthers('hs_dragfrom', JSON.stringify({ pl: HS.dragFromPl, at: HS.dragAt || [] })); window.NotifyOthers('hs_dragitems', HS.dragItems); } return; }
     if (name === 'hs_dragfrom') { HS.dragFrom = JSON.parse(info); return; }
@@ -746,6 +818,10 @@ HS.queueFrom = function (list, i, pl) {
     const out = fb.CreateHandleList(), at = []; for (let k = i; k < list.Count; k++) { out.Add(list[k]); at.push(k); }
     window.NotifyOthers('hs_dragfrom', JSON.stringify({ pl, at: pl >= 0 ? at : [] })); window.NotifyOthers('hs_queuefrom', out);
 };
+/** Phat bai i cua playlist pl tu khung bat ky. Bai YouTube thi nho khung giua mo san roi moi phat (youtube.js), nhac dang nghe khong bi ngat. */
+HS.playRow = function (pl, i) {
+    const l = HS.yt.has ? plman.GetPlaylistItems(pl) : null; if (l && i < l.Count && HS.yt.is(l[i])) window.NotifyOthers('hs_ytplay', JSON.stringify([pl, i])); else plman.ExecutePlaylistDefaultAction(pl, i);
+};
 /** Xem bia co lon o khung giua; goi lai voi cung bia do thi dong. */
 HS.viewCover = function (h) { if (!h) return; if (HS.menuHost) HS.host.emit('view', h); else window.NotifyOthers('hs_view', h); };
 /** Nhay ve dung playlist va dung bai dang phat (content.js, toPlaying). */
@@ -759,6 +835,7 @@ HS.dragLive = false;    // dang keo bai tu mot khung nao do cua giao dien
 HS.dragOff = 0;         // luc vua het keo
 /** Nhac cua giao dien nay dang duoc keo, hoac vua tha: foobar bao ket thuc keo TRUOC khi khung dich nhan on_drag_drop. */
 HS.dragMine = function () { return HS.dragLive || Date.now() - HS.dragOff < 1500; };
+HS.dragWhole = -1;      // khung khac dang keo TRON playlist nay (chi so), -1 neu khong
 HS.dragPl = -1;         // playlist nguon neu dang keo bai ngay trong panel nay
 HS.dragItems = null;     // cac bai dang keo tu panel nay; khung hang doi hoi xin khi tha vao do (hs_dragask)
 HS.dragAt = null;        // vi tri cua chung trong playlist HS.dragPl
@@ -771,7 +848,8 @@ HS.dragLook = function (items) {
 /** Keo cac bai ra ngoai. Lenh nay chi tra ve khi da tha chuot. */
 HS.startDrag = function (items, name, pl, at) {
     if (!items || !items.Count) return;
-    HS.dragName = name || ''; HS.dragPl = pl === undefined ? -1 : pl; HS.dragFromPl = HS.dragPl; HS.dragItems = items; HS.dragAt = at || null;
+    HS.uncross(); HS.dragName = name || ''; HS.dragPl = pl === undefined ? -1 : pl; HS.dragFromPl = HS.dragPl; HS.dragItems = items; HS.dragAt = at || null;
+    window.NotifyOthers('hs_dragwhole', HS.dragPl >= 0 && at && at.length === plman.PlaylistItemCount(HS.dragPl) ? HS.dragPl : -1);
     window.NotifyOthers('hs_drag', HS.dragName); HS.dragLive = true; window.NotifyOthers('hs_dragon', true);
     const t = HS.clock(), down = utils.IsKeyPressed(1) || utils.IsKeyPressed(2); let r = 0; HS.dragOk = false; HS.flick = HS.flickPut = null;        // 2: nguoi thuan tay trai doi nut chuot
     if (down) { HS.wheelHelp(); try { r = fb.DoDragDrop(window.ID, items, 1 | 4, HS.dragLook(items)); } catch (e) { r = 1; console.log('HS drag: ' + e); } }
@@ -831,7 +909,7 @@ HS.takeDrop = function (a, pl, base, select, fresh) {
     plman.UndoBackup(pl);
     if (select) plman.ClearPlaylistSelection(pl);
     const name = plman.GetPlaylistName(pl);
-    HS.note({ k: fresh ? 'create' : 'items', id: HS.plId ? HS.plId(pl) : '' }, fresh ? 'Created playlist “' + name + '”' : 'Added music to “' + name + '”');
+    HS.note(fresh ? { k: 'create', id: HS.plId ? HS.plId(pl) : '' } : { k: 'items', id: HS.plId ? HS.plId(pl) : '', was: HS.plMark ? HS.plMark(pl) : '' }, fresh ? 'Created playlist “' + name + '”' : 'Added music to “' + name + '”');
     a.Playlist = pl; a.Base = base; a.ToSelect = !!select; a.Effect = (a.Effect & 1) || (a.Effect & 4);
 };
 
@@ -854,17 +932,15 @@ HS.artAgain = function () {
     const h = HS.now.handle, id = artTicket; if (!HS.artKeep || !h || !HS.now.img) return;
     HS.art(h, 0).then(img => { if (id !== artTicket || !img) return; try { HS.now.img = HS.shrink(img, S(HS.artKeep)); } catch (e) { return; } HS.host.emit('art'); }, () => { });
 };
-/** Doi mau ca giao dien, troi dan sang mau moi (soft) trong 0.35 giay. */
+/** Doi mau ca giao dien, troi dan sang mau moi (soft). */
 HS.setTint = function (accent, wash, soft, grid) {
     const put = (a, w) => { T.accent = a; HS.wash = w; T.wash = w = HS.frame.on ? mix(w, RGB(9, 9, 11), 0.42) : w; T.base = HS.bg.base(w); T.raised = mix(RAISED, w, 0.14); T.onAccent = luminance(a) > 0.3 ? RGB(10, 10, 11) : RGB(255, 255, 255); };
     const a0 = T.accent, w0 = HS.wash || T.wash, X = HS.frame, g0 = X.grid; grid = grid || g0; HS.stopAnim('tint');
-    if (!soft || !window.IsVisible || (a0 === accent && w0 === wash && String(g0) === String(grid))) { put(accent, wash); X.put(grid); return; }
-    let k = 0;
-    HS.animate('tint', dt => {
-        k = Math.min(1, k + dt / 0.35); const e = 1 - Math.pow(1 - k, 3);
-        if (k < 1) put(mix(a0, accent, e), mix(w0, wash, e)); else put(accent, wash);
-        X.put(k < 1 && g0 && grid ? grid.map((c, i) => mix(g0[i], c, e)) : grid);
-        HS.host.emit('tint'); window.Repaint(); return k < 1;
+    if (!soft || !HS.seen() || (a0 === accent && w0 === wash && String(g0) === String(grid))) { put(accent, wash); X.put(grid); return; }
+    HS.tween('tint', HS.PACE.track, e => {
+        if (e < 1) put(mix(a0, accent, e), mix(w0, wash, e)); else put(accent, wash);
+        X.put(e < 1 && g0 && grid ? grid.map((c, i) => mix(g0[i], c, e)) : grid);
+        HS.host.emit('tint'); window.Repaint();
     });
 };
 /**
@@ -1067,9 +1143,9 @@ HS.frost = {
 HS.BGPROP = 'HS.Hinh nen';
 const BGD = { ink: RGB(9, 9, 11), n: 32, pad: 2, up: 6, dims: [108, 84, 62, 45, 31], turn: ['now', 'list', 'side', 'lyr', 'vis', 'bar'] };      // dims: do sang cho phep o cho sang nhat cua anh
 HS.bg = {
-    /** m: off | cover | file; d: muc trong dims; b: lam nhoe anh rieng; f: ten file trong backgrounds. */
+    /** m: off | cover | file; d: muc trong dims; b: lam nhoe anh rieng; f: ten file trong backgrounds; t: lap lai anh nho (true / false), khong co thi tu xem anh; r: [ten file, rong, cao] nhip hoa van, do mot lan roi nho. */
     opt: (s => { try { const o = JSON.parse(window.GetProperty(HS.BGPROP, '')); if (o && typeof o === 'object') Object.assign(s, o); } catch (e) { } return s; })({ m: 'off', d: 2, b: true, f: '' }),
-    DIR: (fb.ProfilePath || '') + 'hiep-streaming\\backgrounds\\', src: null, px: '', cur: null, old: null, k: 1, grid: null, stat: null, veil: 1, low: BASE, top: BASE, topL: 0, seen: '', job: 0, wait: 0, dust: null,
+    DIR: (fb.ProfilePath || '') + 'hiep-streaming\\backgrounds\\', src: null, px: '', cur: null, old: null, k: 1, grid: null, stat: null, veil: 1, ink: BGD.ink, pic: null, low: BASE, top: BASE, topL: 0, seen: '', job: 0, wait: 0, dust: null,
     get mode() { return this.opt.m; }, get on() { return !!this.cur; },
     small(f) { return f.replace(/\.jpg$/, '-s.jpg'); },
     start() { if (this.mode === 'cover') this.take(this.last(), false); else if (this.mode === 'file') this.load(false); },
@@ -1080,15 +1156,17 @@ HS.bg = {
     },
     /** Nhan lua chon (menu o khung nay, hoac khung khac bao sang). */
     use(o) {
-        const was = this.opt, n = Object.assign({}, was, o); if (['m', 'd', 'b', 'f'].every(k => n[k] === was[k])) return; this.opt = n; window.SetProperty(HS.BGPROP, JSON.stringify(n));
-        if (n.m === 'off') { this.job++; clearTimeout(this.wait); HS.stopAnim('bg'); this.cur = this.old = this.src = this.grid = this.dust = null; this.px = ''; }
+        const was = this.opt, n = Object.assign({}, was, o); if (['m', 'd', 'b', 'f', 't'].every(k => n[k] === was[k])) return; this.opt = n; window.SetProperty(HS.BGPROP, JSON.stringify(n));
+        if (n.m === 'off') { this.job++; clearTimeout(this.wait); HS.stopAnim('bg'); this.cur = this.old = this.src = this.grid = this.dust = this.pic = null; this.px = ''; }
         else if (n.m !== was.m || (n.m === 'file' && n.f !== was.f)) {
             clearTimeout(this.wait); this.grid = null; this.px = ''; if (n.m === 'file') this.load(true); else if (!HS.now.handle) this.take(this.last() || this.plain(HS.wash || T.wash), true); else if (!HS.tintShared) HS.loadNow();
         } else { this.level(); this.next(true, 0); }
         this.settle(); window.Repaint();
     },
     send(o) { window.NotifyOthers('hs_bg', JSON.stringify(o)); this.use(o); },
-    settle() { T.base = this.base(HS.wash || T.wash); HS.frame.put(HS.frame.raw || HS.frame.grid); },
+    settle() { T.base = this.base(HS.wash || T.wash); T.sub = this.sub(); HS.frame.put(HS.frame.raw || HS.frame.grid); },
+    /** Chu phu: sang them vua du khi nen that co cho qua sang; tat nen hay nen toi thi giu mau goc. */
+    sub() { let c = SUB, k = 0; if (this.cur) while (contrast(c, this.top) < 4.6 && (k += 0.1) < 1.05) c = mix(SUB, T.text, k); return c; },
     /** T.base theo mau bia w; dang co hinh nen thi la mau trung binh cua nen that, de chu mo va mau pha tinh dung. */
     base(w) { return this.cur ? this.low : mix(BASE, w, 0.12); },
     hex(l) { let s = ''; for (let i = 0; i < l.length; i++) s += (l[i] < 16 ? '0' : '') + l[i].toString(16); return s; },
@@ -1113,7 +1191,7 @@ HS.bg = {
         try {
             const n = BGD.n, p = BGD.pad, u = BGD.up, N = n + 2 * p, im = GX.CreateImage(N, N), g = im.GetGraphics(), at = v => Math.min(n - 1, Math.max(0, v - p));
             for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = (at(y) * n + at(x)) * 6; g.FillSolidRect(x, y, 1, 1, (0xff000000 | parseInt(px.substr(o, 6), 16)) >>> 0); }
-            im.ReleaseGraphics(g); const s = im.Resize(N * u, N * u, 7); s.StackBlur(9); this.src = { im: s, x: p * u, y: p * u, w: n * u, h: n * u };
+            im.ReleaseGraphics(g); const s = im.Resize(N * u, N * u, 7); s.StackBlur(20); this.src = { im: s, x: p * u, y: p * u, w: n * u, h: n * u };
         } catch (e) { console.log('HS background: ' + e); return; }
         this.weigh(px); this.next(soft, 25 * Math.max(0, BGD.turn.indexOf(HS.frame.role)));      // cac khung lam lan luot, khong don vao mot luc
     },
@@ -1132,22 +1210,54 @@ HS.bg = {
     },
     /** Man toi phu len anh: vua du de cho sang nhat khong qua muc da chon, anh toi san thi phu it. */
     level() {
-        const s = this.stat, y = toRGB(BGD.ink)[1]; if (!s) return; const to = BGD.dims[this.opt.d] || BGD.dims[2], h = Math.round(this.mode === 'file' && !this.opt.b ? s.peak : s.hi), v = this.veil = h <= y ? 0.2 : Math.min(0.96, Math.max(0.2, (h - to) / (h - y)));      // anh net: tinh theo dom sang nhat, vi no khong bi lam nhoe di
-        this.low = mix(RGB.apply(null, s.c.map(Math.round)), BGD.ink, v); this.top = mix(RGB(h, h, h), BGD.ink, v); this.topL = luminance(this.top);
+        const s = this.stat; if (!s) return; const ink = this.ink = this.deep(s.c), y = toRGB(ink).reduce((p, v, i) => p + v * [0.2126, 0.7152, 0.0722][i], 0), to = BGD.dims[this.opt.d] || BGD.dims[2], h = Math.round(this.mode === 'file' && !this.opt.b ? s.peak : s.hi), lim = luminance(RGB(to, to, to)) + 0.001; let v = h <= y ? 0.2 : Math.min(0.96, Math.max(0.2, (h - to) / (h - y))); while (v < 0.96 && luminance(mix(RGB(h, h, h), ink, v)) > lim) v += 0.01; this.veil = v;      // anh net: tinh theo dom sang nhat, vi no khong bi lam nhoe di
+        this.low = mix(RGB.apply(null, s.c.map(Math.round)), ink, v); this.top = mix(RGB(h, h, h), ink, v); this.topL = luminance(this.top);
+    },
+    /** Mau cua man phu: sac cua chinh tam anh, that sam. Phu den thi anh nhat mau thanh xam duc; anh xam thi man van gan den. */
+    deep(c) {
+        const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], d = c.map(v => v - y), hi = Math.max(...d), lo = Math.min(...d), s = Math.min(1, (hi - lo) / 24), y0 = 9 + 10 * s; if (hi - lo < 3) return BGD.ink;
+        const g = s * Math.min((y0 - 5) / -lo, 46 / hi); return RGB.apply(null, d.map(v => Math.round(y0 + v * g)));
     },
     next(soft, ms) { clearTimeout(this.wait); this.wait = setTimeout(() => { this.wait = 0; this.make(soft); }, ms); },
     make(soft) {
         const w = window.Width, h = window.Height, s = this.src; if (!s || this.mode === 'off' || !(w > 0 && h > 0)) return; const id = ++this.job, end = q => { if (id === this.job) { try { this.show(this.cut(q), soft); } catch (e) { console.log('HS background: ' + e); } } };
         if (this.mode !== 'file' || this.opt.b) { end(s); return; }
-        GX.LoadImageAsyncV2(window.ID, this.DIR + this.opt.f).then(im => end(im ? { im, x: 0, y: 0, w: im.Width, h: im.Height, sharp: true } : s), () => end(s));
+        GX.LoadImageAsyncV2(window.ID, this.DIR + this.opt.f).then(im => end(im ? { im, x: 0, y: 0, w: im.Width, h: im.Height, sharp: true, tile: this.tiled(im) } : s), () => end(s));
+    },
+    /** Anh nho hon cua so thi keo len se mo. Hoa van lien mep thi lat gach o co goc cho net. pic: cho menu biet co nen hien nut lap lai. */
+    tiled(im) {
+        const q = HS.frame.spot(Math.max(1, window.Width), Math.max(1, window.Height)), f = this.opt.f, small = Math.max(q.W / im.Width, q.H / im.Height) > 1.25; if (!this.pic || this.pic.f !== f) { let r = this.opt.r; if (small && !(Array.isArray(r) && r[0] === f)) { r = this.opt.r = [f].concat(this.loops(im) || []); window.SetProperty(HS.BGPROP, JSON.stringify(this.opt)); } this.pic = { f, loop: small && r.length > 2 ? [r[1], r[2]] : null }; } this.pic.small = small;
+        return small && (this.opt.t === undefined || this.opt.t === null ? !!this.pic.loop : this.opt.t) ? this.pic.loop || [im.Width, im.Height] : null;
+    },
+    /**
+     * Nhip lap cua hoa van: [rong, cao] cua o gach, null neu khong phai hoa van. Anh tai ve hay bi cat lech nhip nen khong the lat ca tam.
+     * Lay it hang va cot pixel, truot tung hang tren chinh no: cho khop la nhip. Phan chong nhau phai co net ve, khong thi vien tron cua anh thuong cung tinh la khop.
+     */
+    loops(im) {
+        const W = im.Width, H = im.Height, N = 16; if (W < 48 || H < 48) return null;
+        const line = (x, y, w, h) => { const a = im.Clone(x, y, w, h).GetPixelData('rgb24'), l = []; for (let i = 1; i < a.length; i += 3) l.push(a[i]); return l; };
+        const beat = l => {
+            const n = l[0].length, step = Math.max(2, n >> 8), D = [], rough = (a, b) => { let s = 0; l.forEach(v => { for (let i = a + 1; i < b; i++) s += Math.abs(v[i] - v[i - 1]); }); return s / (b - a); }, all = rough(0, n); if (all < 0.25 * N) return 0;
+            const diff = p => { let s = 0, k = 0; for (let j = 0; j < N; j++) { const v = l[j]; for (let i = j % step; i + p < n; i += step) { s += Math.abs(v[i] - v[i + p]); k++; } } return s / k; }, top = n - Math.max(16, Math.round(n * 0.08));
+            for (let p = Math.max(16, n >> 3); p <= top; p++) D[p] = diff(p); const sort = D.filter(d => d !== undefined).sort((a, b) => a - b), mid = sort[sort.length >> 1], min = sort[0]; if (!(min < 0.4 * mid && min < all / N + 1)) return 0;        // khop that thi chi con lech co mot pixel o vien net ve
+            for (let p = top; D[p] !== undefined; p--) if (D[p] <= 1.5 * min + 0.3 && D[p] < 0.4 * mid && !(D[p + 1] < D[p]) && !(D[p - 1] < D[p]) && rough(0, n - p) > 0.5 * all) return p; return 0;
+        };
+        try {
+            const at = (n, k) => Math.floor((k + 0.5) * n / N), row = [], col = []; for (let k = 0; k < N; k++) { row.push(line(0, at(H, k), W, 1)); col.push(line(at(W, k), 0, 1, H)); }
+            const w = beat(row), h = beat(col); return w && h ? [w, h] : null;
+        } catch (e) { console.log('HS background: ' + e); return null; }
     },
     where(w, h) { const q = HS.frame.spot(w, h); return [w, h, q.x, q.y, q.W, q.H].join(); },
     /** Cat phan anh nam sau khung nay, phu toi, rac hat rat min cho dai mau khong thay bac. */
     cut(s) {
         const w = window.Width, h = window.Height, q = HS.frame.spot(w, h), k = Math.max(q.W / s.w, q.H / s.h), im = GX.CreateImage(w, h), g = im.GetGraphics();
         try {
-            g.FillSolidRect(0, 0, w, h, BGD.ink); g.SetInterpolationMode(s.sharp ? 7 : 6); g.DrawImage(s.im, 0, 0, w, h, s.x + (s.w - q.W / k) / 2 + q.x / k, s.y + (s.h - q.H / k) / 2 + q.y / k, w / k, h / k);
-            g.FillSolidRect(0, 0, w, h, withAlpha(BGD.ink, Math.round(255 * this.veil)));
+            g.FillSolidRect(0, 0, w, h, this.ink); g.SetInterpolationMode(s.sharp ? 7 : 6);
+            if (s.tile) {       // hoa van nho lap day cua so de tranh voi chu: diu net ve ve phia mau nen cua no, van net
+                g.FillSolidRect(0, 0, w, h, RGB.apply(null, this.stat.c.map(Math.round))); const z = Math.max(1, Math.floor(HS.unit + 0.25)), [u, v] = s.tile, tw = u * z, th = v * z; for (let y = -(q.y % th); y < h; y += th) for (let x = -(q.x % tw); x < w; x += tw) g.DrawImage(s.im, x, y, tw, th, 0, 0, u, v, 0, 140);
+            }
+            else g.DrawImage(s.im, 0, 0, w, h, s.x + (s.w - q.W / k) / 2 + q.x / k, s.y + (s.h - q.H / k) / 2 + q.y / k, w / k, h / k);
+            g.FillSolidRect(0, 0, w, h, withAlpha(this.ink, Math.round(255 * this.veil)));
             if (!s.sharp) { const d = this.grain(), n = d.Width; for (let y = 0; y < h; y += n) for (let x = 0; x < w; x += n) g.DrawImage(d, x, y, n, n, 0, 0, n, n); }
         } finally { im.ReleaseGraphics(g); }
         return { im, w, h, key: this.where(w, h) };
@@ -1157,8 +1267,8 @@ HS.bg = {
         for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = Math.floor(Math.random() * 4); if (a) g.FillSolidRect(x, y, 1, 1, RGBA(255, 255, 255, a)); } im.ReleaseGraphics(g); return this.dust = im;
     },
     show(c, soft) {
-        const was = this.cur; HS.stopAnim('bg'); this.old = null; this.k = 1; this.cur = c; this.seen = c.key; if (this.mode === 'file' && this.src) this.grid = HS.frame.fromImage(this.crop(this.src.im)); this.settle();
-        if (soft && was && window.IsVisible) { this.old = was; this.k = 0; HS.animate('bg', dt => { this.k = Math.min(1, this.k + dt / 0.5); if (this.k === 1) this.old = null; window.Repaint(); return this.k < 1; }); }
+        const was = this.old && this.k < 0.5 ? this.old : this.cur; HS.stopAnim('bg'); this.old = null; this.k = 1; this.cur = c; this.seen = c.key; if (this.mode === 'file' && this.src) this.grid = HS.frame.fromImage(this.crop(this.src.im)); this.settle();
+        if (soft && was && HS.seen()) { this.old = was; this.k = 0; HS.tween('bg', HS.PACE.track, e => { this.k = e; if (e === 1) this.old = null; window.Repaint(); }); }
         window.Repaint();
     },
     /** Khung doi co hoac doi cho trong cua so: dung tam anh cu, yen mot chut thi cat lai. */
@@ -1192,7 +1302,8 @@ HS.bg = {
             { t: 'Off', on: o.m === 'off', hint: HS.keys.label('bgoff'), f: () => this.send({ m: 'off' }) }, { t: 'Playing album cover', on: o.m === 'cover', hint: HS.keys.label('bgcover'), f: () => this.send({ m: 'cover' }) },
             o.f ? { t: 'My picture', on: o.m === 'file', hint: HS.keys.label('bgfile'), f: () => this.send({ m: 'file' }) } : null, pick ? { t: o.f ? 'Choose another picture…' : 'Choose a picture…', f: () => HS.look.pickBack() } : null, o.f ? { t: 'Delete my picture', danger: true, f: () => this.drop() } : null,
             o.m === 'off' ? null : { t: 'Brightness', step: { v: pc(o.d), wide: ['100%'], less: o.d < n - 1 && (() => this.send({ d: o.d + 1 })), more: o.d > 0 && (() => this.send({ d: o.d - 1 })) } },
-            o.m === 'file' ? { t: 'Blur the picture', sw: o.b, f: () => this.send({ b: !this.opt.b }) } : null
+            o.m === 'file' ? { t: 'Blur the picture', sw: o.b, f: () => this.send({ b: !this.opt.b }) } : null,
+            o.m === 'file' && !o.b && this.pic && this.pic.small ? { t: 'Repeat small picture', sw: o.t === undefined || o.t === null ? !!this.pic.loop : o.t, f: () => this.send({ t: !(o.t === undefined || o.t === null ? this.pic.loop : o.t) }) } : null
         ].filter(Boolean);
     }
 };
@@ -1233,7 +1344,7 @@ HS.host = {
 };
 function on_size(w, h) {
     const M = HS.menuBox, own = HS.clock() - HS.scaledAt < 600;       // own: doi co do chinh minh vua doi ty le
-    if (w > 0 && h > 0) HS.host.relay(); if (M) M.refit();            // menu chinh o lai (vua doi co chu, khung, toan man hinh); menu chuot phai thi dong
+    HS.sizedAt = HS.clock(); HS.uncross(); if (w > 0 && h > 0) HS.host.relay(); if (M) M.refit();            // menu chinh o lai (vua doi co chu, khung, toan man hinh); menu chuot phai thi dong
     if (own) window.Repaint(true);
 }
 function on_paint(gr) {
@@ -1449,7 +1560,7 @@ HS.sleep = {
     arm() { clearTimeout(this.timer); this.timer = 0; if (this.owner && this.at) this.timer = setTimeout(() => this.check(), Math.max(0, Math.min(30000, this.at - Date.now()))); },
     check() {
         this.timer = 0; if (Date.now() < this.at) { this.arm(); return; }
-        this.at = this.pick = 0; this.tell(); if (fb.IsPlaying && !fb.IsPaused) fb.Stop();      // dang tam dung thi de yen, giu cho dang nghe
+        this.at = this.pick = 0; this.tell(); if (HS.yt.has) window.NotifyOthers('hs_ytstop', ''); if (fb.IsPlaying && !fb.IsPaused) fb.Stop();      // dang tam dung thi de yen, giu cho dang nghe
     },
     items() {
         const m = this.at ? this.pick : fb.StopAfterCurrent ? -1 : 0;
@@ -1469,7 +1580,7 @@ function on_key_down(vk) {
 function on_char(code) { if (HS.host.focused) HS.host.focused.char(code); }
 function on_focus(f) { if (!f) HS.pan.stop(); if (!f) setFocusTo(null); }
 function on_playback_new_track(h) { HS.loadNow(); }
-function on_playback_stop(reason) { if (reason !== 2) HS.loadNow(); HS.host.emit('state'); }
+function on_playback_stop(reason) { if (reason !== 2) HS.loadNow(); HS.host.emit('state', reason); }
 function on_playback_pause() { HS.host.emit('state'); }
 function on_playback_starting() { HS.host.emit('state'); }
 function on_playback_seek(t) { HS.host.emit('time', t); }

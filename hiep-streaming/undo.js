@@ -20,6 +20,8 @@ HS.quote = function (s) { return '“' + s + '”'; };
 (function () {
     const find = e => { try { return e.id ? plman.FindByGUID(e.id) : -1; } catch (x) { return -1; } };
     const sign = pl => { const l = plman.GetPlaylistItems(pl), out = []; for (let i = 0; i < l.Count; i++) { const h = l[i]; out.push(h.RawPath + '|' + h.SubSong); } return out.join('\n'); };
+    /** Dau van tay noi dung playlist. Luc tha file chua biet co bai nao vao hay khong: e.was giu dau truoc khi tha, con y nguyen thi khong lui. */
+    HS.plMark = pl => HS.thumb.hash(sign(pl));
     /** Lui / tien mot buoc. Co luc foobar2000 tu ghi them mot moc trung (khi tha file): buoc nao khong doi gi thi di tiep. */
     // Ban chup noi dung truoc khi lui: playlist bi xoa roi khoi phuc thi foobar2000 quen het moc cu cua no
     const snaps = new Map(); let serial = 0;
@@ -38,6 +40,21 @@ HS.quote = function (s) { return '“' + s + '”'; };
         }
         return true;
     };
+    /**
+     * Chay mot lenh trong menu Edit cua foobar2000 roi ghi vao nhat ky neu playlist dang mo doi, de Ctrl+Z lui dung thu tu. foobar2000 tu luu moc hoan tac cho cac lenh nay.
+     * Lenh co the xong muon (hop thoai, quet file): HS.editSeen nghe tin playlist doi trong 15 giay. Co viec khac vao nhat ky thi thoi: thay doi do khong con chac la cua lenh nay.
+     */
+    let wait = null; const last = () => HS.journal.past[HS.journal.past.length - 1], check = () => {
+        const w = wait; if (!w) return; if (Date.now() - w.t > 15000 || last() !== w.top) { wait = null; return; }
+        const pl = find(w); if (pl < 0 || HS.plMark(pl) === w.mark) return; wait = null; if (plman.IsUndoAvailable(pl)) HS.noteItems(pl, w.name + ', “' + plman.GetPlaylistName(pl) + '”');
+    };
+    HS.editCmd = function (path, run) {
+        if (path === 'Edit/Undo' || path === 'Edit/Redo') { HS.undoStep(path === 'Edit/Redo'); return; }
+        const pl = plman.ActivePlaylist, name = path.split('/').pop().replace(/(\.\.\.|…)$/, ''); wait = null; if (pl < 0 || /^(select|invert|copy|search|find)/i.test(name)) { run(); return; }      // nhom nay khong doi noi dung
+        wait = { id: HS.plId(pl), mark: HS.plMark(pl), name, top: last(), t: Date.now() }; run(); check();
+    };
+    /** Tin co the toi giua luc giao dien dang tu doi playlist, truoc khi no kip ghi nhat ky: cho mot nhip roi moi xet. */
+    HS.editSeen = function () { if (wait) setTimeout(check, 60); };
     const ids = () => { const s = new Set(); for (let i = 0; i < plman.PlaylistCount; i++) s.add(HS.plId(i)); return s; };
     const drop = e => {
         const pl = find(e); if (pl < 0) return false;
@@ -71,6 +88,7 @@ HS.quote = function (s) { return '“' + s + '”'; };
             HS._journalSync({ text: ok ? (redo ? 'Redone' : 'Undone') : redo ? 'Nothing to redo' : 'Nothing to undo' });
             return;
         }
+        if (!redo && e.was && find(e) >= 0 && HS.plMark(find(e)) === e.was) { HS._journalSync({ text: 'Nothing to undo: no tracks were added' }); return; }
         let ok = false; try { ok = (redo ? REDO : UNDO)[e.k](e); } catch (x) { console.log('HS undo: ' + x); }
         if (ok) to.push(e);
         const what = e.text.charAt(0).toLowerCase() + e.text.slice(1);
@@ -96,12 +114,13 @@ class Toast extends Component {
         this.timer = setTimeout(() => { this.timer = 0; this.slide(0); }, 6000);
     }
     slide(to) {
-        HS.animate('toast', dt => {
-            const d = to - this.k; this.k = Math.abs(d) < 0.01 ? to : this.k + d * (1 - Math.exp(-18 * dt));
-            if (!to && this.k === 0) this.msg = null;
-            this.place(); window.Repaint(); return this.k !== to;
-        });
-        this.place(); window.Repaint();
+        const from = this.k; HS.tween('toast', HS.PACE.list, e => { this.k = from + (to - from) * e; if (!to && e === 1) this.msg = null; this.shift(); }); this.shift(true);
+    }
+    /** Dat lai cho va chi ve lai cho vua roi di cung cho moi, ke ca bong. all: ve ca khi dung yen (chu vua doi). */
+    shift(all) {
+        const m = S(20), o = [this.x, this.y, this.w, this.h]; this.place(); if (!all && this.w === o[2] && this.y === o[1]) return;
+        const l = [o, [this.x, this.y, this.w, this.h]].filter(b => b[2] > 0); if (!l.length) return; const x = Math.min(...l.map(b => b[0])) - m, y = Math.min(...l.map(b => b[1])) - m;
+        window.RepaintRect(x, y, Math.max(...l.map(b => b[0] + b[2])) + m - x, Math.max(...l.map(b => b[1] + b[3])) + m - y);
     }
     paint(gr) {
         if (!this.msg) return;

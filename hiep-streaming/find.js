@@ -14,7 +14,7 @@ class FindPop extends Component {
     constructor(host, place) {
         super(); this.host = host; this.place = place; this.on = false; this.query = ''; this.words = []; this.scroll = new Scroller(this);
         this.rows = []; this.listH = 0; this.hot = null; this.press = null; this.held = null; this.sel = new Set(); this.anchor = -1; this.cur = -1; this.btn = null;
-        this.pool = null; this.dirty = false; this.ticket = 0; this.timer = 0; this.dropT = 0; this.peekT = 0; this.stale = false; this.covers = null;
+        this.pool = null; this.dirty = this.loading = false; this.ticket = 0; this.timer = 0; this.dropT = 0; this.peekT = 0; this.stale = false; this.covers = null;
         this.yt = null; this.ytSeq = 0; this.ytMode = window.GetProperty('HS.YouTube kieu', 'songs') === 'videos' ? 'videos' : 'songs'; this.askBox = null; this.askOn = false;      // yt: { state: 'wait' | 'done' | 'error', rows }; null: chua hoi
         this.near = this.auto = false; this.mine = 0; this.showT = 0; this.shown = '';      // auto: chua ai doi dong dang chon
     }
@@ -24,6 +24,8 @@ class FindPop extends Component {
     static fits() { return FindPop.room >= FD.MIN; }
     get width() { return this.on ? Math.max(S(300), Math.min(S(460), Math.round(FindPop.room * 0.42))) : 0; }
     get top() { return S(74) + (this.canAsk ? S(56) : 0); }
+    /** Tu khoa nay co mo khung ra khong. */
+    wants(q) { return FindPop.fits() && ctWords(String(q || '').trim()).length > 0; }
     /** Doi tu khoa; rong thi dong. */
     set(q) {
         q = FindPop.fits() ? String(q || '').trim() : ''; const near = !!q && !!HS.nav.near; if (q === this.query && near === this.near) return; this.query = q; this.near = this.auto = near; this.shown = ''; this.words = ctWords(q); const on = this.words.length > 0;
@@ -33,7 +35,7 @@ class FindPop extends Component {
     }
     shut() { this.rows = []; this.sel.clear(); this.hot = this.press = this.held = null; clearTimeout(this.timer); this.timer = 0; clearTimeout(this.peekT); clearTimeout(this.showT); HS.tip(''); if (HS.host.focused === this) setFocusTo(HS.host.items[0]); if (this.covers) { this.covers.clear(); this.covers = null; } this.dropT = setTimeout(() => this.forget(), FD.KEEP); }
     /** Bo danh muc de do ton bo nho; lan tim sau dung lai. */
-    forget() { this.ticket++; this.pool = null; }
+    forget() { this.ticket++; this.pool = null; this.loading = false; }
     /** Thu vien hay playlist vua doi: dung danh muc moi o lan lap lai ke tiep. */
     renew() { if (this.on) this.dirty = true; else this.forget(); }
     close() { HS.go(HS.nav.view, { query: '' }); }
@@ -47,19 +49,22 @@ class FindPop extends Component {
         const t = ++this.ticket, lists = [fb.GetLibraryItems()], seen = new Set(), same = new Map(), one = s => { const v = same.get(s); if (v !== undefined) return v; same.set(s, s); return s; }; this.dirty = false; let pos = 0, base = 0;
         const P = { list: fb.CreateHandleList(), at: [], hay: [], id: [], t: [], a: [], al: [], f: [], len: [] }; for (let i = 0; i < plman.PlaylistCount; i++) if (plman.GetPlaylistName(i) !== CT.PL_NAME) lists.push(plman.GetPlaylistItems(i));
         const step = () => {
-            if (t !== this.ticket) return; while (lists.length && pos >= lists[0].Count) { lists.shift(); pos = 0; } if (!lists.length) { this.pool = P; this.fill(); return; }
+            if (t !== this.ticket) return; while (lists.length && pos >= lists[0].Count) { lists.shift(); pos = 0; } if (!lists.length) { this.loading = false; this.pool = P; this.fill(); return; }
+            try {
             const to = Math.min(lists[0].Count, pos + FD.CHUNK), part = ctSlice(lists[0], pos, to), ev = f => f.EvalWithMetadbs(part), id = ev(FD.id), ti = ev(TF.title), a = ev(TF.artist), al = ev(TF.album), fo = ev(TF.folder), f = ev(CT_TF.file), len = ev(TF.length); P.list.AddRange(part);
             for (let i = 0; i < id.length; i++) { if (seen.has(id[i])) continue; seen.add(id[i]); P.at.push(base + i); P.id.push(id[i]); P.t.push(ti[i]); P.a.push(one(a[i])); P.al.push(one(al[i])); P.f.push(one(fo[i])); P.len.push(len[i]); P.hay.push(ctFold(ti[i] + '\n' + a[i] + '\n' + al[i] + '\n' + f[i])); }
-            pos = to; base += id.length; setTimeout(step, 1);
+            pos = to; base += id.length;
+            } catch (e) { this.loading = false; this.dirty = true; console.log('HS find: ' + e); return; }        // lan lap lai ket qua sau se dung lai, khong tu lap
+            setTimeout(step, 1);
         };
-        setTimeout(step, 1);
+        this.loading = true; setTimeout(step, 1);
     }
     /** Ten bai mo dau bang tu khoa len truoc, roi ten bai co du cac tu, roi phan con lai; cung hang thi giu thu tu goc. */
     rank(hay) { const t = hay.slice(0, hay.indexOf('\n')); return t.lastIndexOf(this.words.join(' '), 0) === 0 ? 0 : ctMatch(t, this.words) ? 1 : 2; }
     /** Lap lai ket qua; giu cho dang cuon va cac bai dang chon. */
     fill() {
         clearTimeout(this.timer); this.timer = 0; if (!this.on) return; if (this.dragging) { this.stale = true; return; } this.stale = false;
-        if (!this.pool || this.dirty) this.load();
+        if (this.dirty || (!this.pool && !this.loading)) this.load();        // dang dung thi cho, dung lai tu dau moi phim thi go nhanh se khong bao gio xong
         const kept = new Set(); this.sel.forEach(i => { const r = this.rows[i]; if (r) kept.add(r.sec + r.id); }); const P = this.pool || { at: [] }, pl = plman.ActivePlaylist, here = [], away = [], mine = new Set(), W = this.words;
         if (pl >= 0 && pl < plman.PlaylistCount) {
             const l = plman.GetPlaylistItems(pl), n = l.Count, id = n ? FD.id.EvalWithMetadbs(l) : [], t = n ? TF.title.EvalWithMetadbs(l) : [], a = n ? TF.artist.EvalWithMetadbs(l) : [], al = n ? TF.album.EvalWithMetadbs(l) : [], f = n ? CT_TF.file.EvalWithMetadbs(l) : [];
@@ -204,11 +209,17 @@ class FindPop extends Component {
         const own = rows[0].sec === 'pl' && rows.every(r => this.valid(r)); if (own) H.playlist.select(rows.map(r => r.i), false);
         this.dragging = true; try { HS.startDrag(this.items(rows), rows.length === 1 ? rows[0].t : HS.tracks(rows.length), own ? this.pl : -1, own ? rows.map(r => r.i) : null); } finally { this.dragging = false; this.hot = null; this.soon(400); }
     }
+    /** Go cac bai nay khoi playlist dang mo sau khi da chep sang noi khac (ctSend). */
+    cut(rows) {
+        const L = this.host.playlist, pl = this.pl, ok = () => { const l = plman.ActivePlaylist === pl && ctAllows(pl, 'RemoveItems') ? plman.GetPlaylistItems(pl) : null; return !!l && rows.every(r => r.i < l.Count && l[r.i].Compare(r.h)); };
+        return { ok, run: to => { L.flush(); if (L.d.pl !== pl) return; L.select(rows.map(r => r.i), false); L.remove(ctMoved(rows.length, L.d.name, to)); } };
+    }
     wheel(step) { this.scroll.by(-step * S(54) * 3); }
     rightUp(x, y) {
         const h = this.at(x, y); if (!h || h.i < 0) return; if (!this.sel.has(h.i)) this.pick(h.i, 0); const r = this.rows[h.i], rows = this.group(h.i), items = this.items(rows), pl = plman.ActivePlaylist, own = [['Play', () => this.play(this.rows.indexOf(r)), true, 'Enter'], ['Add to queue', () => this.queue(rows)]];
         if (r.sec === 'pl') own.push(['Play next from here', () => { if (this.valid(r)) HS.queueFrom(plman.GetPlaylistItems(this.pl), r.i, this.pl); }], ['Show in playlist', () => { if (this.host.cur !== this.host.playlist) HS.go('playlist'); this.reveal(r); }]);
         else if (pl >= 0) own.push(['Add to end of “' + plman.GetPlaylistName(pl) + '”', () => { if (plman.ActivePlaylist !== pl) return; plman.UndoBackup(pl); plman.InsertPlaylistItems(pl, plman.PlaylistItemCount(pl), items, false); HS.noteItems(pl, 'Added ' + HS.tracks(items.Count) + ' to “' + plman.GetPlaylistName(pl) + '”'); }, ctAllows(pl, 'AddItems')]);
+        const mine = r.sec === 'pl'; own.push(...ctSendMenu(items, mine ? this.pl : -1, mine && ctAllows(this.pl, 'RemoveItems') && !ctAuto(this.pl) ? this.cut(rows) : null));
         if (r.sec === 'yt') { const Y = this.yt; if (Y && Y.rows.length > 1) own.splice(1, 0, ['Play all from here', () => this.ytPlay(r, Y.rows)]); } else own.push(['Go to album', () => HS.go('album', { album: ctAlbumOf(r.h, items) })]); ctMenu(x, y, own, items, m => m.InitContext(items));
     }
     // ---------- Ban phim: mui ten tu o tim chay vao day ----------

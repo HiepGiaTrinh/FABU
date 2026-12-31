@@ -56,7 +56,7 @@ class Visualizer extends Component {
         this.speed = get('toc do', 'fast'); this.pace();
         this.mode = (m => m === 'full' || m === 'small' ? m : 'auto')(get('chieu cao', 'auto')); this.full = +get('cao day du', 0); this.folded = get('dang thu', false) === true;
         this.list = false; this.turned = this.hand = -1e9; this.later = this.opening = 0;      // list: danh sach dang cuon xuong
-        this.levels = null; this.held = null; this.ramp = []; this.mx = this.my = -1; this.last = 0; this.autoWas = HS.auto; this.colours();
+        this.levels = null; this.held = null; this.ramp = []; this.mx = this.my = -1; this.last = 0; this.rest = false; this.autoWas = HS.auto; this.colours();
         this.beat();
         const small = this.mode === 'small'; if (small || this.folded) this.turn(small, true);      // lan truoc tat luc dang thu: mo lai theo chieu cao da nho
     }
@@ -101,8 +101,8 @@ class Visualizer extends Component {
         const fast = this.speed !== 'smooth', s = this.src;
         s.FftWindowDurationMs = fast ? 60 : 0; s.AttackMs = fast ? 0 : 14; s.ReleaseMs = fast ? 70 : 150; s.PeakHoldMs = fast ? 180 : 350; s.PeakGravity = fast ? 5 : 2;
     }
-    /** Nhip ve theo gioi han khung hinh chung; do am thanh cung nhip do. */
-    beat() { const ms = GPU.fps < HS.fps ? Math.round(1000 / GPU.fps) : HS.frameMs; if (this.timer) clearInterval(this.timer); vis.UpdateIntervalMs = Math.max(8, ms); this.timer = setInterval(() => this.tick(), ms); }
+    /** Nhip ve theo gioi han khung hinh chung; do am thanh cung nhip do. rest: khong co gi de ve (dung, tam dung, thu nho cua so) thi chi ngo lai 4 lan / giay. */
+    beat(rest) { if (rest !== undefined) this.rest = rest; const ms = this.rest ? 250 : GPU.fps < HS.fps ? Math.round(1000 / GPU.fps) : HS.frameMs; if (this.timer) clearInterval(this.timer); vis.UpdateIntervalMs = Math.max(8, ms); this.timer = setInterval(() => this.tick(), ms); }
     /** Mot cot day du ve san: moi khung hinh chi chep phan can dung (dai mau rieng cho tung cot ton gan ca mot nhan CPU). */
     build() {
         const h = this.p ? this.p.h : 0; if (h < 2) return;
@@ -115,11 +115,16 @@ class Visualizer extends Component {
         } catch (e) { console.log('HS vis: ' + e); }
         this.bar = im;
     }
-    set(n, prop, v) { this[prop] = v; window.SetProperty('HS.Visualizer ' + n, v); if (prop === 'range') this.src.MinDb = -v; if (prop === 'speed') this.pace(); if (prop === 'mode') this.ask(v === 'auto' ? this.list : v === 'small', true); this.layout(); this.repaint(); }
+    /** Sap co cai de ve: chay lai du nhip ngay, khong doi lan ngo sau. */
+    wake() { this.last = Date.now(); if (this.rest) this.beat(false); }
+    set(n, prop, v) { this[prop] = v; window.SetProperty('HS.Visualizer ' + n, v); if (prop === 'range') this.src.MinDb = -v; if (prop === 'speed') this.pace(); if (prop === 'mode') this.ask(v === 'auto' ? this.list : v === 'small', true); this.layout(); this.repaint(); this.wake(); }
     tick() {
-        if (!this.w || !window.IsVisible) return;
-        const now = Date.now(); if (fb.IsPlaying && !fb.IsPaused) { this.last = now; GPU.ask(); }
-        if (now - this.last < 1500) this.flow();         // tam dung: ve them mot luc cho cot ha xuong het
+        const now = Date.now(); let live = false;
+        if (this.w > 0 && HS.seen()) {
+            if (fb.IsPlaying && !fb.IsPaused) { this.last = now; GPU.ask(); }
+            if (live = now - this.last < 1500) this.flow();         // tam dung: ve them mot luc cho cot ha xuong het
+        }
+        if (live === this.rest) this.beat(!live);
     }
     /** Chi vung cot doi theo nhac; nhan, nen, vien dung yen. Dang ro chuot thi con so doc va nut. */
     flow() { const p = this.p, e = S(2); if (this.mx >= 0 || !p) this.repaint(); else window.RepaintRect(p.x - e, p.y - e, p.w + 2 * e, p.h + 2 * e); }
@@ -148,11 +153,12 @@ class Visualizer extends Component {
         });
     }
     fx(f) { return this.p.x + Math.round(Math.log(f / VZ.LO) / Math.log(VZ.HI / VZ.LO) * this.p.w); }
-    event(name, a) { if (name === 'now' || name === 'tint') { this.colours(); this.repaint(); } else if (name === 'fps') { if (this.autoWas !== HS.auto) { this.autoWas = HS.auto; GPU.restart(); if (!GPU.watch) GPU.turn(false); } this.beat(); } else if (name === 'state') this.last = Date.now(); else if (name === 'listscroll') this.follow(a === 'down'); }
+    event(name, a) { if (name === 'now' || name === 'tint') { this.colours(); this.repaint(); } else if (name === 'fps') { if (this.autoWas !== HS.auto) { this.autoWas = HS.auto; GPU.restart(); if (!GPU.watch) GPU.turn(false); } this.beat(); } else if (name === 'state' || name === 'output') this.wake(); else if (name === 'listscroll') this.follow(a === 'down'); }
     /** Danh sach cuon xuong thi thu, ve dau thi mo. Vua bam tay thi bo qua: chieu cao doi lam danh sach tu xe dich, co the bao them mot lan. */
     follow(down) { this.list = down; if (this.mode === 'auto' && HS.clock() - this.hand > 2 * VZ.WAIT) this.ask(down); }
     paint(gr) {
         const p = this.p; if (!p || p.w <= 0) return;
+        if (this.rest && fb.IsPlaying && !fb.IsPaused && HS.seen()) this.wake();        // vua mo lai cua so dang thu nho
         this.ground(gr, 255);
         this.src.Draw(gr, p.x, p.y, p.w, p.h);           // chi lay so lieu moi nhat, tu ve o duoi
         const q = this.read = this.readout(p), hide = m => q && this.tight && m.x < q.x + q.w && m.x + m.w > q.x;

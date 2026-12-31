@@ -119,6 +119,8 @@ const YT = {
     },
     /** Thoi mo bai dang cho. */
     stop() { YT.ticket++; clearInterval(YT.spin); if (HS.yt.now) { HS.yt.now = null; HS.host.emit('ytstep'); } },
+    /** Nguoi dung bam Stop, hay toi gio hen tat nhac: bai dang cho mo cung thoi. Hang doi foobar2000 van giu nguyen nen khong phai xep lai. */
+    cancel() { YT.stop(); YT.later = []; },
     /** Phat bai i cua playlist pl; bai YouTube chua mo thi mo truoc. */
     playRow(pl, i) {
         const l = plman.GetPlaylistItems(pl), h = i < l.Count ? l[i] : null; if (!HS.yt.has || !HS.yt.is(h)) { YT.stop(); plman.ExecutePlaylistDefaultAction(pl, i); return; }
@@ -145,7 +147,7 @@ const YT = {
 };
 function on_locations_added(id, l) { YT.added(id, l); }
 /** Khung an: nghe tin cua foobar2000. */
-class YTWatch extends Component { event(name, a) { if (!HS.yt.has) return; if (name === 'track') YT.track(); else if (name === 'playlist_items' && YT.pics.size) { clearTimeout(this.t); this.t = setTimeout(() => YT.gather(a), 800); } } }
+class YTWatch extends Component { event(name, a) { if (!HS.yt.has) return; if (name === 'track') YT.track(); else if (name === 'state' && a === 0) YT.cancel(); else if (name === 'playlist_items' && YT.pics.size) { clearTimeout(this.t); this.t = setTimeout(() => YT.gather(a), 800); } } }
 if (HS.yt.has && fb.IsPlaying) YT.track();
 if (HS.yt.has && typeof COV !== 'undefined') {
     const art = HS.art, file = HS.thumb.file, saved = h => { const e = COV.map[HS.artKey(h)]; return !!(e && e.f); };

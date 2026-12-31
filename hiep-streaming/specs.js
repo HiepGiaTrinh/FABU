@@ -83,7 +83,7 @@ class Specs extends Component {
         const pad = S(16); let y = S(4);
         this.headH = HS.TOP + S(72) + S(20);
         this.art = { x: this.x + pad, y: this.y + HS.TOP, w: S(72), h: S(72) };
-        this.back = { x: this.x + S(8), y: this.y + S(6), w: S(152), h: S(32) };
+        this.back = { x: this.x + S(8), y: this.y + S(2), w: S(152), h: S(32) };
         this.rows.forEach((r, i) => { if (r.head && i) y += S(12); r.y = y; r.h = r.head ? S(30) : S(26); y += r.h; });
         this.labelW = Math.min(S(112), Math.round(this.w * 0.36));
         this.pad = pad;
@@ -188,8 +188,8 @@ class SpecStrip extends Component {
             const w = gr.CalcTextWidth(v, TYPE.small()) + S(14);
             if (x + w > iconX - S(6)) return;
             const gold = this.hires && / bit$/.test(v);
-            roundRect(gr, x, y, w, bh, S(6), gold ? withAlpha(T.gold, 40) : i ? T.raised : withAlpha(T.accent, 48));
-            text(gr, v, TYPE.small(), gold ? T.gold : i ? T.sub : T.accent, x, y, w, bh, DT.C);
+            roundRect(gr, x, y, w, bh, S(6), gold ? withAlpha(T.gold, 40) : i ? RGBA(255, 255, 255, 20) : withAlpha(T.accent, 48));
+            text(gr, v, TYPE.small(), gold ? T.gold : i ? ctDim(mix(HS.bg.on ? HS.bg.top : T.base, RGB(255, 255, 255), 0.08)) : T.accent, x, y, w, bh, DT.C);
             x += w + S(6);
         });
         icon(gr, this.open ? ICON.clear : ICON.info, 15, this.over || this.open ? T.text : T.sub, iconX, y, S(24), bh);
