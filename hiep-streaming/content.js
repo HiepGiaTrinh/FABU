@@ -311,7 +311,7 @@ class CtTrackList extends CtView {
         this.sel = new Set(); this.focusI = -1; this.anchor = -1; this.ownFocus = -1;
         this.dirty = true; this.timer = 0; this.heroCache = null; this.heroImg = undefined;
         this.box = {}; this.heroH = 0; this.barH = 0;
-        this.held = null; this.dropAt = -1;                  // held: dòng vừa nhấn, có thể thành kéo; dropAt: vị trí sẽ chèn khi thả
+        this.held = null; this.dropAt = -1; this.dropY = -1;                  // held: dòng vừa nhấn, có thể thành kéo; dropAt: vị trí sẽ chèn khi thả; dropY: chỗ vẽ vạch
         this.tops = []; this.gi = []; this.groups = []; this.listH = 0; this.grouped = false; this.loose = true;
         this.face = null; this.faces = new Map();            // face: bìa riêng của playlist (look.js); null thì dùng bìa bài đang phát như thư mục / album
     }
@@ -645,7 +645,7 @@ class CtTrackList extends CtView {
             const sel = picked(i); this.paintRow(gr, r, i, mayLoad, sel, sel && joins(r, r - 1), sel && joins(r, r + 1), bg);
         }
         if (this.dropAt >= 0) {
-            const last = this.count - 1, r = Math.min(this.dropAt, last), ly = this.rowY(r) + (this.dropAt > last ? this.rowH(r) : 0), k = S(8);
+            const last = this.count - 1, r = Math.min(this.dropAt, last), ly = this.dropY >= 0 ? this.y + this.heroH + CT.HEAD + this.dropY - this.scroll.offset : this.rowY(r) + (this.dropAt > last ? this.rowH(r) : 0), k = S(8);
             circle(gr, this.x + CT.INSET - Math.floor(k / 2), ly - Math.floor(k / 2), k, T.accent);
             gr.FillSolidRect(this.x + CT.INSET, ly - S(1), this.w - 2 * CT.INSET, S(2), T.accent);
         }
@@ -929,6 +929,13 @@ class CtTrackList extends CtView {
         if (!this.count || this.rows) return -1;
         const ly = y - this.y + this.scroll.offset - this.heroH - CT.HEAD, r = this.rowAt(ly);
         return r < 0 ? 0 : Math.min(this.count, r + (ly > this.tops[r] + this.rowH(r) / 2 ? 1 : 0));
+    }
+    /** Chỗ vẽ vạch chèn (toạ độ trong danh sách). Con trỏ ở trên một dòng: mép dòng đó. Ở khoảng giữa hai album (khe hở, tiêu đề): nằm giữa hai khung, không lọt vào trong album dưới. */
+    lineAt(y) {
+        const ly = y - this.y + this.scroll.offset - this.heroH - CT.HEAD, r = this.rowAt(ly), end = r < 0 ? 0 : this.tops[r] + this.rowH(r);
+        if (r >= 0 && ly <= end) return this.tops[r] + (ly > this.tops[r] + this.rowH(r) / 2 ? this.rowH(r) : 0);
+        const n = r + 1; if (n >= this.count) return end;
+        const g = this.headOf(n); return Math.max(0, g ? g.top - Math.round(Math.min(g.top, CT.GAP - S(8)) / 2) : this.tops[n] - Math.round((this.tops[n] - end) / 2));
     }
     dbl(x, y, mask) {
         this.flush(); clearTimeout(this.peekTimer); this.held = null;
@@ -1553,14 +1560,16 @@ class Content extends Component {
             L.flush();
             HS.edgeScroll(this.edge || (this.edge = {}), L.scroll, y, L.headY + CT.HEAD, this.y + this.h, S(44), S(44));
         }
-        const slot = here ? L.slotAt(y) : -1, own = here && a.IsInternal && HS.dragPl === pl;
+        const slot = here ? L.slotAt(y) : -1, line = slot < 0 ? -1 : L.lineAt(y), own = here && a.IsInternal && HS.dragPl === pl;
         if (own && (slot < 0 || !ctAllows(pl, 'ReorderItems'))) { a.Effect = 0; return; }
-        if (slot !== L.dropAt || !this.dropping) { L.dropAt = slot; this.dropping = true; this.repaint(); }
+        if (slot !== L.dropAt || line !== L.dropY || !this.dropping) { L.dropAt = slot; L.dropY = line; this.dropping = true; this.repaint(); }
         if (!dropped) { HS.allowDrop(a, own ? 'Move here' : pl < 0 ? 'New playlist' : 'Add to “' + plman.GetPlaylistName(pl) + '”'); return; }
         if (own) {
             a.Effect = 0; const at = HS.dragAt || [], lo = at.reduce((m, i) => Math.min(m, i), 1e9), hi = at.reduce((m, i) => Math.max(m, i), -1);
             if (at.length && hi - lo === at.length - 1 && slot >= lo && slot <= hi + 1) return;       // tha dung cho cu: khong co gi de hoan tac
-            plman.UndoBackup(pl); plman.MovePlaylistSelectionV2(pl, slot); HS.noteItems(pl, 'Reordered tracks in “' + plman.GetPlaylistName(pl) + '”'); L.later(50); return;
+            // foobar đếm vị trí đích sau khi đã nhấc các bài đang chọn ra: trừ đi số bài chọn nằm phía trên chỗ thả
+            let above = 0; for (let i = 0; i < slot; i++) if (plman.IsPlaylistItemSelected(pl, i)) above++;
+            plman.UndoBackup(pl); plman.MovePlaylistSelectionV2(pl, slot - above); HS.noteItems(pl, 'Reordered tracks in “' + plman.GetPlaylistName(pl) + '”'); L.later(50); return;
         }
         const fresh = pl < 0;
         if (pl < 0) { pl = plman.CreatePlaylist(0, HS.dragName || 'New playlist'); plman.ActivePlaylist = pl; }
